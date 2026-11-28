@@ -82,6 +82,16 @@ détaillé, l'anneau et de vérifier les autorisations.
 Le chemin rapide ne sollicite jamais le modèle : sur un Mac de 8 Go, c'est ce
 qui permet de traverser une barre d'outils sans ralentir.
 
+## Aperçu
+
+Glyphe de la barre des menus, en clair et en sombre, avec l'état « à l'écoute » :
+
+![Glyphe de la barre des menus](Packaging/icons/menubar-preview.png)
+
+L'icône de l'application :
+
+<p><img src="Packaging/icons/01-viseur-512.png" width="160" alt="Icône VocalAI"></p>
+
 ## Voix
 
 Deux moteurs, interchangeables dans **Voix** :
