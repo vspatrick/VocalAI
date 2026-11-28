@@ -31,6 +31,9 @@ struct VocalAIApp {
     if CommandLine.arguments.contains("--fn-watch") {
       runHeadless { await Diagnostics.fnWatchTest() }
     }
+    if CommandLine.arguments.contains("--announce-test") {
+      runHeadless { await Diagnostics.announceKeyTest() }
+    }
     if CommandLine.arguments.contains("--whereami") {
       runHeadless { await Diagnostics.whereAmITest() }
     }

@@ -4,13 +4,13 @@ import VocalAICore
 
 /// Quelle touche unique déclenche « Où suis-je ? ».
 enum AnnouncementKey: String, CaseIterable, Sendable {
-  case function = "fn"
   case rightOption = "rightOption"
+  case function = "fn"
 
   var label: String {
     switch self {
-    case .function: return "fn"
     case .rightOption: return "⌥ droit"
+    case .function: return "fn"
     }
   }
 }
@@ -125,7 +125,7 @@ final class Settings {
     get {
       guard let raw = defaults.string(forKey: Key.announceKey),
         let value = AnnouncementKey(rawValue: raw)
-      else { return .function }
+      else { return .rightOption }
       return value
     }
     set { defaults.set(newValue.rawValue, forKey: Key.announceKey) }

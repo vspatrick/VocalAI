@@ -343,6 +343,41 @@ enum Diagnostics {
     print("=== fin ===")
   }
 
+  static func announceKeyTest() async {
+    print("=== simulation d'une tape ⌥ droit ===")
+    let watcher = await MainActor.run { AnnounceKeyWatcher() }
+    var fired = false
+    await MainActor.run {
+      watcher.onFlagsChanged = { flags, keyCode in
+        print("événement key=\(keyCode) alt=\(flags.contains(.maskAlternate))")
+      }
+      watcher.onTap = {
+        fired = true
+        print("→ tape détectée")
+      }
+      watcher.setMode(.rightOption)
+      watcher.start()
+      print("capture : \(watcher.isUsingEventTap ? "event tap" : "sondage")")
+    }
+
+    try? await Task.sleep(nanoseconds: 400_000_000)
+    postRightOption(down: true)
+    try? await Task.sleep(nanoseconds: 120_000_000)
+    postRightOption(down: false)
+    try? await Task.sleep(nanoseconds: 1_200_000_000)
+
+    await MainActor.run { watcher.stop() }
+    print(fired ? "résultat : OK" : "résultat : non détecté")
+  }
+
+  private static func postRightOption(down: Bool) {
+    guard let event = CGEvent(source: nil) else { return }
+    event.type = .flagsChanged
+    event.flags = down ? [.maskAlternate] : []
+    event.setIntegerValueField(.keyboardEventKeycode, value: 61)
+    event.post(tap: .cgSessionEventTap)
+  }
+
   @MainActor
   private static func makeTestImage() -> CGImage {
     let size = NSSize(width: 640, height: 240)

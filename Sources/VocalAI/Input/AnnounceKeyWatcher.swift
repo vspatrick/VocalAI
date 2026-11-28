@@ -22,9 +22,10 @@ final class AnnounceKeyWatcher {
   private var detector = FnTapDetector()
   private var suspended = false
   private var rightOptionDown = false
+  private var keyPressedDuringHold = false
   private(set) var isUsingEventTap = false
   private(set) var lastFlags: CGEventFlags = []
-  private var mode: AnnouncementKey = .function
+  private var mode: AnnouncementKey = .rightOption
 
   /// Keys that turn fn into Home, End, Page Up/Down, delete, F1–F12…
   private let companionKeys: [CGKeyCode] = [
@@ -103,6 +104,12 @@ final class AnnounceKeyWatcher {
     }
   }
 
+  fileprivate func noteKeyDown() {
+    if detector.isPressed {
+      keyPressedDuringHold = true
+    }
+  }
+
   private func evaluate(down: Bool, flags: CGEventFlags, ignoreAlternate: Bool) {
     var modifiers = otherModifiers
     if ignoreAlternate {
@@ -110,10 +117,14 @@ final class AnnounceKeyWatcher {
     }
     let otherModifierDown = !flags.intersection(modifiers).isEmpty
     let companionDown =
-      otherModifierDown
+      otherModifierDown || keyPressedDuringHold
       || companionKeys.contains { CGEventSource.keyState(.combinedSessionState, key: $0) }
 
-    if detector.update(fnDown: down, at: Date(), companionKeyDown: companionDown) {
+    let fired = detector.update(fnDown: down, at: Date(), companionKeyDown: companionDown)
+    if !down {
+      keyPressedDuringHold = false
+    }
+    if fired {
       onTap?()
     }
   }
@@ -121,7 +132,9 @@ final class AnnounceKeyWatcher {
   // MARK: - Sources
 
   private func startTap() -> Bool {
-    let mask = CGEventMask(1 << CGEventType.flagsChanged.rawValue)
+    let mask =
+      CGEventMask(1 << CGEventType.flagsChanged.rawValue)
+      | CGEventMask(1 << CGEventType.keyDown.rawValue)
     guard
       let created = CGEvent.tapCreate(
         tap: .cgSessionEventTap,
@@ -168,6 +181,18 @@ private func announceKeyCallback(
   if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
     Task { @MainActor in
       AnnounceKeyWatcher.current?.reenableTap()
+    }
+    return Unmanaged.passUnretained(event)
+  }
+
+  if type == .keyDown {
+    // Only a keystroke made while a candidate modifier is held matters, which
+    // keeps the tap quiet during ordinary typing.
+    guard event.flags.contains(.maskAlternate) || event.flags.contains(.maskSecondaryFn) else {
+      return Unmanaged.passUnretained(event)
+    }
+    Task { @MainActor in
+      AnnounceKeyWatcher.current?.noteKeyDown()
     }
     return Unmanaged.passUnretained(event)
   }

@@ -106,10 +106,10 @@ Les touches d'activation se changent dans le menu **Touches d'activation ▸**.
 Les combinaisons à une seule touche (⌥ seul, ⌃ seul) sont déconseillées : elles
 se déclenchent aussi quand vous tapez avec cette touche. Les raccourcis
 ponctuels ⌃⌥D, ⌃⌥S, ⌃⌥P et ⌃⌥N restent, eux, toujours sur ⌃⌥. La touche
-d'annonce se choisit dans le menu **Touche d'annonce ▸** : **fn** (🌐) ou
-**⌥ droit**. Elle est lue par une capture d'événements (`flagsChanged`), pas par
-un raccourci Carbon. Une tape accompagnée d'une flèche (fn+← = début de ligne)
-est ignorée.
+d'annonce se choisit dans le menu **Touche d'annonce ▸** : **⌥ droit** (défaut)
+ou **fn** (🌐). Elle est lue par une capture d'événements (`flagsChanged`), pas
+par un raccourci Carbon. Une tape accompagnée d'une autre touche — fn+←, ou
+⌥+e pour taper « é » — est ignorée.
 
 ## Aides à l'écoute
 
