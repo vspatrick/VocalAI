@@ -168,6 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     watcher.onTick = { [weak self] escapePressed in
       self?.coordinator.tick(escapePressed: escapePressed)
     }
+    watcher.setModifiers(settings.activationModifiers.eventFlags)
     watcher.start()
   }
 
@@ -199,9 +200,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     guard let menu = statusItem?.menu else { return }
     menu.removeAllItems()
 
-    let hint = NSMenuItem(title: FrenchStrings.menuHint, action: nil, keyEquivalent: "")
+    let hint = NSMenuItem(
+      title: "Maintenir \(settings.activationModifiers.label) et pointer pour écouter",
+      action: nil,
+      keyEquivalent: ""
+    )
     hint.isEnabled = false
     menu.addItem(hint)
+    menu.addItem(activationMenu())
     menu.addItem(.separator())
 
     let describe = NSMenuItem(
@@ -439,6 +445,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
+  private func activationMenu() -> NSMenuItem {
+    let parent = NSMenuItem(title: "Touches d'activation", action: nil, keyEquivalent: "")
+    let submenu = NSMenu()
+    for option in ActivationModifiers.allCases {
+      let item = NSMenuItem(
+        title: option.menuTitle,
+        action: #selector(selectActivationAction(_:)),
+        keyEquivalent: ""
+      )
+      item.target = self
+      item.representedObject = option.rawValue
+      item.state = settings.activationModifiers == option ? .on : .off
+      submenu.addItem(item)
+    }
+    parent.submenu = submenu
+    return parent
+  }
+
   private func permissionsMenu() -> NSMenuItem {
     let parent = NSMenuItem(title: FrenchStrings.menuPermissions, action: nil, keyEquivalent: "")
     let submenu = NSMenu()
@@ -577,6 +601,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
       }
     }
+  }
+
+  @objc private func selectActivationAction(_ sender: NSMenuItem) {
+    guard let raw = sender.representedObject as? String,
+      let option = ActivationModifiers(rawValue: raw)
+    else { return }
+    settings.activationModifiers = option
+    watcher.setModifiers(option.eventFlags)
+    statusItem?.button?.toolTip = "Maintenir \(option.label) et pointer pour écouter"
+    rebuildMenu()
   }
 
   @objc private func selectSpeedAction(_ sender: NSMenuItem) {

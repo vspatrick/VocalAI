@@ -59,11 +59,17 @@ Après avoir accordé une autorisation, il faut parfois relancer l'application.
 | Geste | Effet |
 |---|---|
 | **Maintenir ⌃⌥ et pointer** | décrit en continu l'élément sous le curseur |
+| **Touches d'activation** (menu) | ⌃⌥ (défaut), ⌃⇧, ⌥⇧, ⌥ seul, ⌃ seul |
 | **Espace** (en maintenant ⌃⌥) | plus de détails, ou la suite du texte |
 | **Échap** | arrête la voix, reste à l'écoute |
 | **⌃⌥D** | décrit la fenêtre entière sous le curseur |
 | **⌃⌥S** | répète la dernière description |
 | Relâcher ⌃⌥ | arrête immédiatement |
+
+Les touches d'activation se changent dans le menu **Touches d'activation ▸**.
+Les combinaisons à une seule touche (⌥ seul, ⌃ seul) sont déconseillées : elles
+se déclenchent aussi quand vous tapez avec cette touche. Les raccourcis
+ponctuels ⌃⌥D et ⌃⌥S restent, eux, toujours sur ⌃⌥.
 
 L'anneau autour de l'élément indique l'état : bleu = écoute, orange = analyse,
 vert = parole. Le menu de la barre des menus permet de changer la voix, le mode

@@ -19,6 +19,11 @@ enum Diagnostics {
 
     let voices = await MainActor.run { Speaker.installedFrenchVoices }
     let best = FrenchVoicePicker.best(in: voices)
+    let activation = await MainActor.run { Settings.shared.activationModifiers.label }
+    print("Touches d'activation : \(activation)")
+    print(
+      "Traduction anglais → français : \(await MainActor.run { Settings.shared.translateEnglish } ? "activée" : "désactivée")"
+    )
     print("Voix françaises installées : \(voices.count)")
     print(
       "Meilleure voix : \(best.map { "\($0.name) (\($0.language), qualité \($0.quality))" } ?? "aucune")"

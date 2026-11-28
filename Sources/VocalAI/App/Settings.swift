@@ -18,6 +18,7 @@ final class Settings {
     static let engine = "vocalai.engine"
     static let kokoroSpeed = "vocalai.kokoroSpeed"
     static let translateEnglish = "vocalai.translateEnglish"
+    static let activation = "vocalai.activation"
   }
 
   var detail: FastPathComposer.Detail {
@@ -64,6 +65,16 @@ final class Settings {
   var translateEnglish: Bool {
     get { defaults.object(forKey: Key.translateEnglish) as? Bool ?? true }
     set { defaults.set(newValue, forKey: Key.translateEnglish) }
+  }
+
+  var activationModifiers: ActivationModifiers {
+    get {
+      guard let raw = defaults.string(forKey: Key.activation),
+        let value = ActivationModifiers(rawValue: raw)
+      else { return .controlOption }
+      return value
+    }
+    set { defaults.set(newValue.rawValue, forKey: Key.activation) }
   }
 
   /// 0.9 = plus lent et posé, 1.1 = plus vif.

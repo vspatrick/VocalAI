@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import VocalAICore
 
 /// Watches the Control and Option keys without asking for any permission:
 /// it samples the session modifier flags instead of installing an event tap.
@@ -14,8 +15,23 @@ final class ModifierWatcher {
   private var downSamples = 0
   private var upSamples = 0
   private let requiredSamples = 2
+  private var requiredFlags: CGEventFlags = [.maskControl, .maskAlternate]
 
   private let escapeKeyCode = CGKeyCode(53)
+
+  /// Changes the combination without restarting the watcher.
+  func setModifiers(_ flags: CGEventFlags) {
+    guard flags != requiredFlags else { return }
+    requiredFlags = flags
+    if isDown {
+      isDown = false
+      onBecomeInactive?()
+    }
+    downSamples = 0
+    upSamples = 0
+  }
+
+  var currentModifiers: CGEventFlags { requiredFlags }
 
   func start() {
     guard timer == nil else { return }
@@ -33,7 +49,8 @@ final class ModifierWatcher {
 
   private func poll() {
     let flags = CGEventSource.flagsState(.combinedSessionState)
-    let down = flags.contains(.maskControl) && flags.contains(.maskAlternate)
+    let pressed = flags.intersection(ActivationModifiers.allEventFlags)
+    let down = pressed == requiredFlags
 
     if down {
       downSamples += 1

@@ -1,3 +1,4 @@
+import CoreGraphics
 import XCTest
 
 @testable import VocalAICore
@@ -428,5 +429,34 @@ final class LanguageDetectorTests: XCTestCase {
 
   func testIgnoresNumbers() {
     XCTAssertFalse(LanguageDetector.isEnglish("1234 5678 9012 3456"))
+  }
+}
+
+final class ActivationModifiersTests: XCTestCase {
+  func testLabels() {
+    XCTAssertEqual(ActivationModifiers.controlOption.label, "⌃⌥")
+    XCTAssertEqual(ActivationModifiers.controlShift.label, "⌃⇧")
+    XCTAssertEqual(ActivationModifiers.optionShift.label, "⌥⇧")
+    XCTAssertEqual(ActivationModifiers.option.label, "⌥")
+    XCTAssertEqual(ActivationModifiers.control.label, "⌃")
+  }
+
+  func testEventFlags() {
+    XCTAssertEqual(ActivationModifiers.controlOption.eventFlags, [.maskControl, .maskAlternate])
+    XCTAssertEqual(ActivationModifiers.option.eventFlags, [.maskAlternate])
+    XCTAssertEqual(ActivationModifiers.controlShift.eventFlags, [.maskControl, .maskShift])
+  }
+
+  func testSingleModifierWarning() {
+    XCTAssertTrue(ActivationModifiers.option.isSingleModifier)
+    XCTAssertTrue(ActivationModifiers.control.isSingleModifier)
+    XCTAssertFalse(ActivationModifiers.controlOption.isSingleModifier)
+    XCTAssertTrue(ActivationModifiers.option.menuTitle.contains("déconseillé"))
+  }
+
+  func testRawValuesRoundTrip() {
+    for option in ActivationModifiers.allCases {
+      XCTAssertEqual(ActivationModifiers(rawValue: option.rawValue), option)
+    }
   }
 }
