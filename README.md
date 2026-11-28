@@ -135,3 +135,12 @@ Sources/VocalAICore/   logique pure et testable (géométrie, vocabulaire, phras
 Sources/VocalAI/       AppKit : écoute des touches, accessibilité, capture, voix
 Tests/VocalAICoreTests 45 tests (géométrie, français, segmentation, doublons)
 ```
+
+## Licence
+
+MIT — voir [LICENSE](LICENSE).
+
+Le code de VocalAI est libre. Trois choses restent régies par leurs propres
+termes : le modèle **Kokoro** (Apache 2.0), **Apple Intelligence** et les voix
+système (macOS), ainsi que les voix **Piper** utilisées dans les échantillons de
+comparaison (voir leurs licences respectives).
