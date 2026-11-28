@@ -291,6 +291,24 @@ enum Diagnostics {
     }
   }
 
+  static func speakText(_ text: String) async {
+    print("=== VocalAI — test de parole ===")
+    print("Entrée : \(text)")
+    let engine = await MainActor.run { Settings.shared.voiceEngine }
+    if engine == .kokoro {
+      do { try await KokoroService.shared.startIfNeeded() } catch {
+        print("Kokoro indisponible : \(error.localizedDescription)")
+      }
+    }
+    let coordinator = await MainActor.run { DescriptionCoordinator() }
+    await MainActor.run {
+      coordinator.onSpoken = { spoken in print("Voix : \(spoken)") }
+      coordinator.preview(text)
+    }
+    try? await Task.sleep(nanoseconds: 5_000_000_000)
+    await MainActor.run { coordinator.shutdown() }
+  }
+
   @MainActor
   private static func makeTestImage() -> CGImage {
     let size = NSSize(width: 640, height: 240)

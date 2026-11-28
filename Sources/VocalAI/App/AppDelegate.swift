@@ -28,6 +28,14 @@ struct VocalAIApp {
     if CommandLine.arguments.contains("--kokoro-test") {
       runHeadless { await Diagnostics.kokoroTest() }
     }
+    if let index = CommandLine.arguments.firstIndex(of: "--speak") {
+      let next = index + 1
+      let text =
+        next < CommandLine.arguments.count
+        ? CommandLine.arguments[next]
+        : "The document has been saved to your desktop."
+      runHeadless { await Diagnostics.speakText(text) }
+    }
     if let index = CommandLine.arguments.firstIndex(of: "--translate") {
       let next = index + 1
       let text =
