@@ -514,3 +514,39 @@ final class FormFieldTests: XCTestCase {
     )
   }
 }
+
+final class FnTapDetectorTests: XCTestCase {
+  func testCleanTap() {
+    var detector = FnTapDetector()
+    let start = Date()
+    XCTAssertFalse(detector.update(fnDown: true, at: start, companionKeyDown: false))
+    XCTAssertTrue(detector.update(fnDown: false, at: start.addingTimeInterval(0.15), companionKeyDown: false))
+  }
+
+  func testTapWithCompanionKeyIsIgnored() {
+    var detector = FnTapDetector()
+    let start = Date()
+    _ = detector.update(fnDown: true, at: start, companionKeyDown: false)
+    _ = detector.update(fnDown: true, at: start.addingTimeInterval(0.05), companionKeyDown: true)
+    XCTAssertFalse(detector.update(fnDown: false, at: start.addingTimeInterval(0.2), companionKeyDown: false))
+  }
+
+  func testLongHoldIsIgnored() {
+    var detector = FnTapDetector()
+    let start = Date()
+    _ = detector.update(fnDown: true, at: start, companionKeyDown: false)
+    XCTAssertFalse(detector.update(fnDown: false, at: start.addingTimeInterval(1.5), companionKeyDown: false))
+  }
+
+  func testTooShortIsIgnored() {
+    var detector = FnTapDetector()
+    let start = Date()
+    _ = detector.update(fnDown: true, at: start, companionKeyDown: false)
+    XCTAssertFalse(detector.update(fnDown: false, at: start.addingTimeInterval(0.005), companionKeyDown: false))
+  }
+
+  func testReleaseWithoutPressDoesNothing() {
+    var detector = FnTapDetector()
+    XCTAssertFalse(detector.update(fnDown: false, at: Date(), companionKeyDown: false))
+  }
+}

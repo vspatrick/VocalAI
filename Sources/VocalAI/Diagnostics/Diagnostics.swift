@@ -325,6 +325,21 @@ enum Diagnostics {
     await MainActor.run { coordinator.shutdown() }
   }
 
+  static func fnWatchTest() async {
+    print("=== fn : appuie sur la touche fn dans les 10 secondes ===")
+    var last = false
+    let deadline = Date().addingTimeInterval(10)
+    while Date() < deadline {
+      let down = CGEventSource.flagsState(.combinedSessionState).contains(.maskSecondaryFn)
+      if down != last {
+        print(down ? "fn enfoncée" : "fn relâchée")
+        last = down
+      }
+      try? await Task.sleep(nanoseconds: 50_000_000)
+    }
+    print("=== fin ===")
+  }
+
   @MainActor
   private static func makeTestImage() -> CGImage {
     let size = NSSize(width: 640, height: 240)

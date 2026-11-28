@@ -97,7 +97,7 @@ Après avoir accordé une autorisation, il faut parfois relancer l'application.
 | **Échap** | arrête la voix, reste à l'écoute |
 | **⌃⌥D** | décrit la fenêtre entière sous le curseur |
 | **⌃⌥S** | répète la dernière description |
-| **⌃⌥W** | où suis-je ? application, élément focalisé, fenêtre, champ |
+| **fn** (une tape seule) | où suis-je ? application, élément focalisé, fenêtre, champ |
 | **⌃⌥P** | pause / reprise de la voix |
 | **⌃⌥N** | suite du texte (paragraphe suivant) |
 | Relâcher ⌃⌥ | arrête immédiatement |
@@ -105,7 +105,9 @@ Après avoir accordé une autorisation, il faut parfois relancer l'application.
 Les touches d'activation se changent dans le menu **Touches d'activation ▸**.
 Les combinaisons à une seule touche (⌥ seul, ⌃ seul) sont déconseillées : elles
 se déclenchent aussi quand vous tapez avec cette touche. Les raccourcis
-ponctuels ⌃⌥D, ⌃⌥S, ⌃⌥W, ⌃⌥P et ⌃⌥N restent, eux, toujours sur ⌃⌥.
+ponctuels ⌃⌥D, ⌃⌥S, ⌃⌥P et ⌃⌥N restent, eux, toujours sur ⌃⌥. La touche **fn**
+n'est pas un raccourci Carbon : elle est détectée par ses drapeaux, et une tape
+accompagnée d'une flèche (fn+← = début de ligne) est ignorée.
 
 ## Aides à l'écoute
 

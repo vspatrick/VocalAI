@@ -28,6 +28,9 @@ struct VocalAIApp {
     if CommandLine.arguments.contains("--kokoro-test") {
       runHeadless { await Diagnostics.kokoroTest() }
     }
+    if CommandLine.arguments.contains("--fn-watch") {
+      runHeadless { await Diagnostics.fnWatchTest() }
+    }
     if CommandLine.arguments.contains("--whereami") {
       runHeadless { await Diagnostics.whereAmITest() }
     }
@@ -79,6 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private let permissions = PermissionCenter.shared
   private let settings = Settings.shared
   private let changeWatcher = AXChangeWatcher()
+  private let fnWatcher = FnKeyWatcher()
   private var installProgress: String?
   private var lastMenuRebuild = Date.distantPast
 
@@ -155,6 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationWillTerminate(_ notification: Notification) {
     watcher.stop()
+    fnWatcher.stop()
     changeWatcher.stop()
     coordinator.shutdown()
     KokoroService.shared.shutdown()
@@ -203,13 +208,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       self?.coordinator.repeatLast()
     }
     HotkeyManager.shared.register(
-      keyCode: kVK_ANSI_W,
-      carbonModifiers: modifiers,
-      id: Hotkey.whereAmI
-    ) { [weak self] in
-      self?.coordinator.whereAmI()
-    }
-    HotkeyManager.shared.register(
       keyCode: kVK_ANSI_P,
       carbonModifiers: modifiers,
       id: Hotkey.pauseResume
@@ -223,6 +221,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     ) { [weak self] in
       self?.coordinator.nextParagraph()
     }
+
+    // fn / globe : une tape seule remplace ⌃⌥W.
+    fnWatcher.onTap = { [weak self] in self?.coordinator.whereAmI() }
+    fnWatcher.start()
   }
 
   // MARK: - Menu
@@ -270,7 +272,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     menu.addItem(details)
 
     let whereAmI = NSMenuItem(
-      title: "Où suis-je ?  ⌃⌥W",
+      title: "Où suis-je ?  fn",
       action: #selector(whereAmIAction),
       keyEquivalent: ""
     )
