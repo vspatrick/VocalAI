@@ -67,9 +67,6 @@ public struct PointerTarget: Sendable, Equatable {
   public var selectedText: String?
   public var isEnabled: Bool
   public var isFocused: Bool
-  public var isRequired: Bool
-  public var isInvalid: Bool
-  public var placeholder: String?
   public var actions: [String]
   public var frame: PointerRect?
   public var appName: String?
@@ -87,9 +84,6 @@ public struct PointerTarget: Sendable, Equatable {
     selectedText: String? = nil,
     isEnabled: Bool = true,
     isFocused: Bool = false,
-    isRequired: Bool = false,
-    isInvalid: Bool = false,
-    placeholder: String? = nil,
     actions: [String] = [],
     frame: PointerRect? = nil,
     appName: String? = nil,
@@ -106,9 +100,6 @@ public struct PointerTarget: Sendable, Equatable {
     self.selectedText = selectedText
     self.isEnabled = isEnabled
     self.isFocused = isFocused
-    self.isRequired = isRequired
-    self.isInvalid = isInvalid
-    self.placeholder = placeholder
     self.actions = actions
     self.frame = frame
     self.appName = appName

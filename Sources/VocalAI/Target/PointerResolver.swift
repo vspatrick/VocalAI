@@ -14,6 +14,11 @@ final class PointerResolver {
     AXUIElementSetMessagingTimeout(systemWide, 0.5)
   }
 
+  /// Snapshot for an element obtained elsewhere (window notifications).
+  func resolve(element: AXUIElement) -> PointerTarget {
+    snapshot(element)
+  }
+
   func resolve(at point: CGPoint) -> PointerTarget? {
     guard AXIsProcessTrusted() else { return nil }
     var element: AXUIElement?
@@ -21,27 +26,6 @@ final class PointerResolver {
       systemWide, Float(point.x), Float(point.y), &element)
     guard error == .success, let element else { return nil }
     return snapshot(element)
-  }
-
-  /// Snapshot for an element obtained elsewhere (window notifications).
-  func resolve(element: AXUIElement) -> PointerTarget {
-    snapshot(element)
-  }
-
-  /// The element that currently has keyboard focus.
-  func focusedTarget() -> PointerTarget? {
-    guard AXIsProcessTrusted() else { return nil }
-    var raw: CFTypeRef?
-    guard
-      AXUIElementCopyAttributeValue(
-        systemWide,
-        kAXFocusedUIElementAttribute as CFString,
-        &raw
-      ) == .success, let raw, CFGetTypeID(raw) == AXUIElementGetTypeID()
-    else {
-      return nil
-    }
-    return snapshot(raw as! AXUIElement)
   }
 
   func resolveWindow(at point: CGPoint) -> PointerTarget? {
@@ -73,10 +57,6 @@ final class PointerResolver {
     let selectedText = string(element, kAXSelectedTextAttribute)
     let enabled = bool(element, kAXEnabledAttribute) ?? true
     let focused = bool(element, kAXFocusedAttribute) ?? false
-    let required = bool(element, "AXRequired") ?? false
-    let invalidRaw = string(element, "AXInvalid")?.lowercased()
-    let invalid = invalidRaw == "true" || invalidRaw == "1" || invalidRaw == "attribute"
-    let placeholder = string(element, "AXPlaceholderValue")
     let actions = actionNames(element)
     let frame: PointerRect? = rect(element)
     let children = childSnapshots(element)
@@ -124,9 +104,6 @@ final class PointerResolver {
       selectedText: selectedText,
       isEnabled: enabled,
       isFocused: focused,
-      isRequired: required,
-      isInvalid: invalid,
-      placeholder: placeholder,
       actions: actions,
       frame: frame,
       appName: appName,

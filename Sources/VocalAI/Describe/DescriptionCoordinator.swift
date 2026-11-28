@@ -65,7 +65,6 @@ final class DescriptionCoordinator {
     dedup.reset()
     continuation = nil
     setState(.listening)
-    Earcons.shared.play(.listening)
     warnAboutPermissionsIfNeeded()
   }
 
@@ -80,7 +79,6 @@ final class DescriptionCoordinator {
     continuation = nil
     ring.hide()
     setState(.idle)
-    Earcons.shared.play(.stopped)
   }
 
   func shutdown() {
@@ -97,7 +95,6 @@ final class DescriptionCoordinator {
     if escapePressed {
       oneShotActive = false
       speaker.stop()
-      Earcons.shared.play(.stopped)
       visualTask?.cancel()
       visualTask = nil
       translationTask?.cancel()
@@ -146,43 +143,7 @@ final class DescriptionCoordinator {
 
   // MARK: - Actions
 
-  /// « Où suis-je ? » : application, élément focalisé, fenêtre, état.
-  func whereAmI() {
-    let front = NSWorkspace.shared.frontmostApplication?.localizedName
-    guard let target = resolver.focusedTarget() else {
-      speak("\(front ?? "Application"). Aucun élément n'a le focus.", continuation: nil)
-      return
-    }
-
-    var parts: [String] = []
-    if let name = target.appName ?? front {
-      parts.append("\(name).")
-    }
-    if let composed = composer.compose(target, detail: .detaille), !composed.text.isEmpty {
-      parts.append(composed.text)
-    }
-    if let window = target.windowTitle, !window.isEmpty,
-      window.localizedCaseInsensitiveCompare(target.appName ?? front ?? "") != .orderedSame
-    {
-      parts.append("Fenêtre « \(window) ».")
-    }
-    speak(parts.joined(separator: " "), continuation: nil)
-  }
-
-  func togglePause() {
-    speaker.togglePause()
-  }
-
-  func nextParagraph() {
-    guard let continuation, !continuation.isEmpty else {
-      speak("Pas de suite.", continuation: nil)
-      return
-    }
-    let (head, tail) = TextChunker.split(continuation, maxChars: 240)
-    speak(head, continuation: tail)
-  }
-
-  /// A window or dialog just appeared.
+  /// Une fenêtre ou une boîte de dialogue vient d'apparaître.
   func announceChange(_ target: PointerTarget) {
     guard settings.announceChanges else { return }
     if let composed = composer.compose(target, detail: .detaille) {
@@ -244,67 +205,11 @@ final class DescriptionCoordinator {
       return
     }
 
-    // A paragraph split by inline formatting often ends mid-sentence in the
-    // accessibility tree. Re-read the visible area so the whole sentence is said.
-    let textRoles: Set<String> = ["StaticText", "Heading"]
-    if target.kind == .text,
-      textRoles.contains(TargetClassifier.normalize(target.role)),
-      TextCompleteness.looksTruncated(result.text),
-      CGPreflightScreenCaptureAccess()
-    {
-      readVisibleParagraph(fallback: result)
-      return
-    }
-
     if result.preferVisual, settings.visualEnabled, visual.availability() == .ready {
       runVisual(target, fallback: result)
       return
     }
     speak(result.text, continuation: result.continuation)
-  }
-
-  /// OCR of the paragraph around the cursor, used when AX text is fragmented.
-  private func readVisibleParagraph(fallback: FastPathComposer.Result) {
-    visualTask?.cancel()
-    let point = currentAXPoint
-    let screenRect = axFrameOfScreen(at: point)
-    let displayID = displayID(at: point)
-    let scale = scale(at: point)
-    let rect = CursorRegion.region(
-      around: point,
-      size: CGSize(width: 760, height: 440),
-      in: screenRect
-    )
-
-    setState(.thinking)
-    ring.setState(.thinking)
-    if speaker.isSpeaking { speaker.stop() }
-
-    visualTask = Task { @MainActor [weak self] in
-      guard let self else { return }
-      do {
-        let image = try await self.capturer.capture(rect: rect, displayID: displayID)
-        let lines = await self.recognizer.recognize(
-          image: image,
-          origin: rect.origin,
-          scale: scale
-        )
-        if Task.isCancelled { return }
-        let paragraph = ParagraphExtractor.nearestParagraph(
-          lines: lines,
-          cursor: point,
-          maxChars: 600
-        )
-        if let paragraph, paragraph.count > fallback.text.count {
-          self.speak(paragraph, continuation: nil)
-        } else {
-          self.speak(fallback.text, continuation: fallback.continuation)
-        }
-      } catch {
-        if Task.isCancelled { return }
-        self.speak(fallback.text, continuation: fallback.continuation)
-      }
-    }
   }
 
   private func speak(_ raw: String, continuation: String?) {

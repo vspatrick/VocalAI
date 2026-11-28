@@ -412,15 +412,13 @@ final class FrenchStringsTests: XCTestCase {
 final class LanguageDetectorTests: XCTestCase {
   func testDetectsEnglishSentence() {
     XCTAssertTrue(
-      LanguageDetector.isEnglish(
-        "The quick brown fox jumps over the lazy dog and keeps running away.")
+      LanguageDetector.isEnglish("The quick brown fox jumps over the lazy dog and keeps running away.")
     )
   }
 
   func testIgnoresFrenchSentence() {
     XCTAssertFalse(
-      LanguageDetector.isEnglish(
-        "Le renard brun rapide saute par-dessus le chien paresseux du voisin.")
+      LanguageDetector.isEnglish("Le renard brun rapide saute par-dessus le chien paresseux du voisin.")
     )
   }
 
@@ -460,119 +458,5 @@ final class ActivationModifiersTests: XCTestCase {
     for option in ActivationModifiers.allCases {
       XCTAssertEqual(ActivationModifiers(rawValue: option.rawValue), option)
     }
-  }
-}
-
-final class FormFieldTests: XCTestCase {
-  let composer = FastPathComposer()
-
-  func testEmptyRequiredField() {
-    let target = PointerTarget(
-      role: "AXTextField",
-      title: "Adresse e-mail",
-      isRequired: true,
-      kind: .text
-    )
-    XCTAssertEqual(
-      composer.compose(target, detail: .court)?.text,
-      "Champ de texte « Adresse e-mail » : obligatoire, vide."
-    )
-  }
-
-  func testFieldWithPlaceholder() {
-    let target = PointerTarget(
-      role: "AXTextField",
-      title: "Recherche",
-      placeholder: "Rechercher sur le web",
-      kind: .text
-    )
-    XCTAssertEqual(
-      composer.compose(target, detail: .court)?.text,
-      "Champ de texte « Recherche » : vide, exemple « Rechercher sur le web »."
-    )
-  }
-
-  func testInvalidField() {
-    let target = PointerTarget(
-      role: "AXTextField",
-      title: "Code postal",
-      value: "75",
-      isInvalid: true,
-      kind: .text
-    )
-    XCTAssertEqual(
-      composer.compose(target, detail: .court)?.text,
-      "Champ de texte « Code postal » : en erreur, contient « 75 »."
-    )
-  }
-
-  func testSecureField() {
-    let target = PointerTarget(role: "AXSecureTextField", title: "Mot de passe", kind: .text)
-    XCTAssertEqual(
-      composer.compose(target, detail: .court)?.text,
-      "Champ de texte sécurisé « Mot de passe » : vide."
-    )
-  }
-}
-
-final class FnTapDetectorTests: XCTestCase {
-  func testCleanTap() {
-    var detector = FnTapDetector()
-    let start = Date()
-    XCTAssertFalse(detector.update(fnDown: true, at: start, companionKeyDown: false))
-    XCTAssertTrue(detector.update(fnDown: false, at: start.addingTimeInterval(0.15), companionKeyDown: false))
-  }
-
-  func testTapWithCompanionKeyIsIgnored() {
-    var detector = FnTapDetector()
-    let start = Date()
-    _ = detector.update(fnDown: true, at: start, companionKeyDown: false)
-    _ = detector.update(fnDown: true, at: start.addingTimeInterval(0.05), companionKeyDown: true)
-    XCTAssertFalse(detector.update(fnDown: false, at: start.addingTimeInterval(0.2), companionKeyDown: false))
-  }
-
-  func testLongHoldIsIgnored() {
-    var detector = FnTapDetector()
-    let start = Date()
-    _ = detector.update(fnDown: true, at: start, companionKeyDown: false)
-    XCTAssertFalse(detector.update(fnDown: false, at: start.addingTimeInterval(1.5), companionKeyDown: false))
-  }
-
-  func testTooShortIsIgnored() {
-    var detector = FnTapDetector()
-    let start = Date()
-    _ = detector.update(fnDown: true, at: start, companionKeyDown: false)
-    XCTAssertFalse(detector.update(fnDown: false, at: start.addingTimeInterval(0.005), companionKeyDown: false))
-  }
-
-  func testReleaseWithoutPressDoesNothing() {
-    var detector = FnTapDetector()
-    XCTAssertFalse(detector.update(fnDown: false, at: Date(), companionKeyDown: false))
-  }
-}
-
-final class TextCompletenessTests: XCTestCase {
-  func testDetectsCutSentence() {
-    XCTAssertTrue(TextCompleteness.looksTruncated("il est probable que"))
-  }
-
-  func testCompleteSentenceIsFine() {
-    XCTAssertFalse(TextCompleteness.looksTruncated("Le bouton Enregistrer se trouve en haut."))
-    XCTAssertFalse(TextCompleteness.looksTruncated("Vraiment ?"))
-    XCTAssertFalse(TextCompleteness.looksTruncated("Fin…"))
-  }
-
-  func testShortLabelsAreIgnored() {
-    XCTAssertFalse(TextCompleteness.looksTruncated("Enregistrer"))
-    XCTAssertFalse(TextCompleteness.looksTruncated("OK"))
-  }
-
-  func testHeadingsAreNotProse() {
-    XCTAssertFalse(TextCompleteness.looksTruncated("Réglages de sécurité"))
-    XCTAssertFalse(TextCompleteness.looksTruncated("Contrôle de l'appareil"))
-  }
-
-  func testProseWithoutPunctuationIsTruncated() {
-    XCTAssertTrue(TextCompleteness.looksTruncated("Le bouton Enregistrer se trouve en haut à droite"))
   }
 }

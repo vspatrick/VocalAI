@@ -29,7 +29,6 @@ public enum RoleVocabulary {
     "Handle": "poignée",
     "StaticText": "texte",
     "TextField": "champ de texte",
-    "SecureTextField": "champ de texte sécurisé",
     "TextArea": "zone de texte",
     "SearchField": "champ de recherche",
     "Heading": "titre",

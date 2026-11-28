@@ -2,19 +2,6 @@ import CoreGraphics
 import Foundation
 import VocalAICore
 
-/// Quelle touche unique déclenche « Où suis-je ? ».
-enum AnnouncementKey: String, CaseIterable, Sendable {
-  case rightOption = "rightOption"
-  case function = "fn"
-
-  var label: String {
-    switch self {
-    case .rightOption: return "⌥ droit"
-    case .function: return "fn"
-    }
-  }
-}
-
 /// Persistent user preferences. Small on purpose.
 @MainActor
 final class Settings {
@@ -33,9 +20,6 @@ final class Settings {
     static let translateEnglish = "vocalai.translateEnglish"
     static let activation = "vocalai.activation"
     static let announceChanges = "vocalai.announceChanges"
-    static let earcons = "vocalai.earcons"
-    static let speechRate = "vocalai.speechRate"
-    static let announceKey = "vocalai.announceKey"
   }
 
   var detail: FastPathComposer.Detail {
@@ -94,40 +78,18 @@ final class Settings {
     set { defaults.set(newValue.rawValue, forKey: Key.activation) }
   }
 
-  /// 0.9 = plus lent et posé, 1.1 = plus vif.
-  var kokoroSpeed: Double {
-    get { speechRate }
-    set { speechRate = newValue }
-  }
-
-  /// Vitesse commune aux deux moteurs (0,8 à 1,2).
-  var speechRate: Double {
-    get {
-      let value = defaults.double(forKey: Key.speechRate)
-      return value > 0 ? value : 1.0
-    }
-    set { defaults.set(newValue, forKey: Key.speechRate) }
-  }
-
-  /// Annonce les fenêtres et dialogues qui apparaissent.
+  /// Annonce les fenêtres, feuilles et dialogues qui apparaissent.
   var announceChanges: Bool {
     get { defaults.object(forKey: Key.announceChanges) as? Bool ?? true }
     set { defaults.set(newValue, forKey: Key.announceChanges) }
   }
 
-  /// Petits sons d'état : écoute, arrêt.
-  var earcons: Bool {
-    get { defaults.object(forKey: Key.earcons) as? Bool ?? true }
-    set { defaults.set(newValue, forKey: Key.earcons) }
-  }
-
-  var announcementKey: AnnouncementKey {
+  /// 0.9 = plus lent et posé, 1.1 = plus vif.
+  var kokoroSpeed: Double {
     get {
-      guard let raw = defaults.string(forKey: Key.announceKey),
-        let value = AnnouncementKey(rawValue: raw)
-      else { return .rightOption }
-      return value
+      let value = defaults.double(forKey: Key.kokoroSpeed)
+      return value > 0 ? value : 1.0
     }
-    set { defaults.set(newValue.rawValue, forKey: Key.announceKey) }
+    set { defaults.set(newValue, forKey: Key.kokoroSpeed) }
   }
 }

@@ -60,9 +60,6 @@ public struct FastPathComposer: Sendable {
   public func compose(_ target: PointerTarget, detail: Detail) -> Result? {
     switch target.kind {
     case .text:
-      if TargetClassifier.isTextInput(target.role) {
-        return composeField(target)
-      }
       return composeText(target, detail: detail)
     case .control:
       return composeControl(target, detail: detail)
@@ -76,31 +73,6 @@ public struct FastPathComposer: Sendable {
   }
 
   // MARK: - Text
-
-  /// Text fields are described as fields: label, required, error, value.
-  private func composeField(_ target: PointerTarget) -> Result {
-    let roleWord = RoleVocabulary.french(for: target.role, subrole: target.subrole)
-    var sentence = roleWord.capitalizedFirstLetter
-    if let label = target.bestLabel {
-      sentence += " « \(label.clipped(to: 80)) »"
-    }
-
-    var states: [String] = []
-    if target.isRequired { states.append("obligatoire") }
-    if !target.isEnabled { states.append("grisé") }
-    if target.isInvalid { states.append("en erreur") }
-
-    if let value = target.value?.trimmedOrNil, !value.isEmpty {
-      states.append("contient « \(value.clipped(to: 80)) »")
-    } else if let placeholder = target.placeholder?.trimmedOrNil {
-      states.append("vide, exemple « \(placeholder.clipped(to: 60)) »")
-    } else {
-      states.append("vide")
-    }
-
-    sentence += " : " + states.joined(separator: ", ") + "."
-    return Result(text: sentence, preferVisual: false)
-  }
 
   private func composeText(_ target: PointerTarget, detail: Detail) -> Result? {
     guard let raw = target.textContent ?? target.help ?? target.descriptionText else {

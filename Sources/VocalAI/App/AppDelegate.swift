@@ -28,18 +28,6 @@ struct VocalAIApp {
     if CommandLine.arguments.contains("--kokoro-test") {
       runHeadless { await Diagnostics.kokoroTest() }
     }
-    if CommandLine.arguments.contains("--fn-watch") {
-      runHeadless { await Diagnostics.fnWatchTest() }
-    }
-    if CommandLine.arguments.contains("--announce-test") {
-      runHeadless { await Diagnostics.announceKeyTest() }
-    }
-    if CommandLine.arguments.contains("--ocr-test") {
-      runHeadless { await Diagnostics.ocrParagraphTest() }
-    }
-    if CommandLine.arguments.contains("--whereami") {
-      runHeadless { await Diagnostics.whereAmITest() }
-    }
     if let index = CommandLine.arguments.firstIndex(of: "--speak") {
       let next = index + 1
       let text =
@@ -68,7 +56,6 @@ struct VocalAIApp {
   /// Runs an async headless command while keeping the main actor serviced
   /// (the main thread cannot block on a semaphore: MainActor work needs it).
   private static func runHeadless(_ operation: @escaping @Sendable () async -> Void) -> Never {
-    setvbuf(stdout, nil, _IONBF, 0)
     let finished = OSAllocatedUnfairLock(initialState: false)
     Task.detached {
       await operation()
@@ -89,16 +76,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private let permissions = PermissionCenter.shared
   private let settings = Settings.shared
   private let changeWatcher = AXChangeWatcher()
-  private let announceKeyWatcher = AnnounceKeyWatcher()
   private var installProgress: String?
   private var lastMenuRebuild = Date.distantPast
 
   private enum Hotkey {
     static let describeWindow: UInt32 = 1
     static let repeatLast: UInt32 = 2
-    static let whereAmI: UInt32 = 3
-    static let pauseResume: UInt32 = 4
-    static let nextParagraph: UInt32 = 5
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
@@ -166,7 +149,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationWillTerminate(_ notification: Notification) {
     watcher.stop()
-    announceKeyWatcher.stop()
     changeWatcher.stop()
     coordinator.shutdown()
     KokoroService.shared.shutdown()
@@ -214,25 +196,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     ) { [weak self] in
       self?.coordinator.repeatLast()
     }
-    HotkeyManager.shared.register(
-      keyCode: kVK_ANSI_P,
-      carbonModifiers: modifiers,
-      id: Hotkey.pauseResume
-    ) { [weak self] in
-      self?.coordinator.togglePause()
-    }
-    HotkeyManager.shared.register(
-      keyCode: kVK_ANSI_N,
-      carbonModifiers: modifiers,
-      id: Hotkey.nextParagraph
-    ) { [weak self] in
-      self?.coordinator.nextParagraph()
-    }
-
-    // Une tape sur la touche choisie remplace ⌃⌥W.
-    announceKeyWatcher.setMode(settings.announcementKey)
-    announceKeyWatcher.onTap = { [weak self] in self?.coordinator.whereAmI() }
-    announceKeyWatcher.start()
   }
 
   // MARK: - Menu
@@ -278,31 +241,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     )
     details.target = self
     menu.addItem(details)
-
-    let whereAmI = NSMenuItem(
-      title: "Où suis-je ?  \(settings.announcementKey.label)",
-      action: #selector(whereAmIAction),
-      keyEquivalent: ""
-    )
-    whereAmI.target = self
-    menu.addItem(whereAmI)
-    menu.addItem(announceKeyMenu())
-
-    let pause = NSMenuItem(
-      title: "Pause / reprendre  ⌃⌥P",
-      action: #selector(pauseAction),
-      keyEquivalent: ""
-    )
-    pause.target = self
-    menu.addItem(pause)
-
-    let next = NSMenuItem(
-      title: "Suite du texte  ⌃⌥N",
-      action: #selector(nextAction),
-      keyEquivalent: ""
-    )
-    next.target = self
-    menu.addItem(next)
     menu.addItem(.separator())
 
     if !KokoroPaths.isInstalled {
@@ -367,15 +305,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     announceItem.target = self
     announceItem.state = settings.announceChanges ? .on : .off
     menu.addItem(announceItem)
-
-    let earconsItem = NSMenuItem(
-      title: "Sons d'état",
-      action: #selector(toggleEarconsAction),
-      keyEquivalent: ""
-    )
-    earconsItem.target = self
-    earconsItem.state = settings.earcons ? .on : .off
-    menu.addItem(earconsItem)
 
     menu.addItem(.separator())
     menu.addItem(voiceMenu())
@@ -458,7 +387,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     submenu.addItem(.separator())
-    let speedParent = NSMenuItem(title: "Vitesse de lecture", action: nil, keyEquivalent: "")
+    let speedParent = NSMenuItem(title: "Débit Kokoro", action: nil, keyEquivalent: "")
     let speedMenu = NSMenu()
     for value in [0.9, 1.0, 1.1] {
       let item = NSMenuItem(
@@ -545,24 +474,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       item.target = self
       item.representedObject = option.rawValue
       item.state = settings.activationModifiers == option ? .on : .off
-      submenu.addItem(item)
-    }
-    parent.submenu = submenu
-    return parent
-  }
-
-  private func announceKeyMenu() -> NSMenuItem {
-    let parent = NSMenuItem(title: "Touche d'annonce", action: nil, keyEquivalent: "")
-    let submenu = NSMenu()
-    for key in AnnouncementKey.allCases {
-      let item = NSMenuItem(
-        title: key.label,
-        action: #selector(selectAnnounceKeyAction(_:)),
-        keyEquivalent: ""
-      )
-      item.target = self
-      item.representedObject = key.rawValue
-      item.state = settings.announcementKey == key ? .on : .off
       submenu.addItem(item)
     }
     parent.submenu = submenu
@@ -663,42 +574,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     rebuildMenu()
   }
 
-  @objc private func toggleTranslateAction() {
-    settings.translateEnglish.toggle()
-    rebuildMenu()
-  }
-
   @objc private func toggleAnnounceAction() {
     settings.announceChanges.toggle()
     changeWatcher.setEnabled(settings.announceChanges)
     rebuildMenu()
   }
 
-  @objc private func toggleEarconsAction() {
-    settings.earcons.toggle()
-    if settings.earcons { Earcons.shared.play(.listening) }
+  @objc private func toggleTranslateAction() {
+    settings.translateEnglish.toggle()
     rebuildMenu()
-  }
-
-  @objc private func whereAmIAction() {
-    coordinator.whereAmI()
-  }
-
-  @objc private func selectAnnounceKeyAction(_ sender: NSMenuItem) {
-    guard let raw = sender.representedObject as? String,
-      let key = AnnouncementKey(rawValue: raw)
-    else { return }
-    settings.announcementKey = key
-    announceKeyWatcher.setMode(key)
-    rebuildMenu()
-  }
-
-  @objc private func pauseAction() {
-    coordinator.togglePause()
-  }
-
-  @objc private func nextAction() {
-    coordinator.nextParagraph()
   }
 
   @objc private func selectVoiceAction(_ sender: NSMenuItem) {

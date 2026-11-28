@@ -1,46 +1,13 @@
-<p align="center"><img src="Packaging/icons/01-viseur-512.png" width="128" alt="Icône VocalAI"></p>
+<p align="center"><img src="Packaging/icons/01-viseur-512.png" width="120" alt="Icône VocalAI"></p>
 
-<h1 align="center">VocalAI</h1>
+# VocalAI
 
-<p align="center"><strong>Pointez. Écoutez. En français.</strong><br>
-Un lecteur d'écran pour macOS qui décrit à voix haute ce qui se trouve sous votre curseur.</p>
+Une application de barre des menus qui **décrit à voix haute, en français, ce qui
+se trouve sous le curseur** : elle lit le texte, nomme le bouton survolé, résume
+la fenêtre ou décrit une image.
 
-<p align="center">
-  <a href="https://github.com/vspatrick/VocalAI/releases/latest">Télécharger</a> ·
-  <a href="#utilisation">Utilisation</a> ·
-  <a href="#compiler">Compiler</a> ·
-  <a href="LICENSE">MIT</a>
-</p>
-
----
-
-Maintenez **⌃⌥**, promenez la souris : le paragraphe est lu, le bouton est nommé
-avec son état, l'image est décrite. Relâchez, ça s'arrête. Pas de fenêtre, pas de
-copier-coller, pas de cloud.
-
-> L'app est née pour mon père, malvoyant : elle lui permet d'entendre ce qu'il ne
-> peut plus lire à l'écran.
-
-## Ce que ça donne
-
-| Vous pointez… | Vous entendez |
-|---|---|
-| un paragraphe | le texte, lu tel quel |
-| un bouton | « Bouton « Enregistrer ». » — et son effet s'il est documenté |
-| une case à cocher | « Case à cocher « Sons », cochée. » |
-| un graphique | une description en deux phrases, générée localement |
-| une fenêtre | « Fenêtre « Réglages » de Safari. On y trouve un bouton… » |
-
-## Pourquoi celui-ci
-
-- **Instantané là où ça compte** — texte et contrôles sortent de l'arbre
-  d'accessibilité en quelques dizaines de millisecondes, sans modèle.
-- **Tout reste sur le Mac** — capture, OCR, compréhension et voix sont locaux.
-  Aucune image n'est envoyée sur le réseau.
-- **Toujours en français** — interface, phrases, voix. Les contenus anglais sont
-  traduits automatiquement si vous activez l'option.
-- **Pensé pour 8 Go** — le modèle n'est sollicité que pour les pixels ; le reste
-  est déterministe.
+Tout reste sur le Mac : reconnaissance d'écran locale, modèle Apple Intelligence
+local, voix française du système. Aucune image n'est envoyée sur le réseau.
 
 ## Prérequis
 
@@ -53,7 +20,7 @@ copier-coller, pas de cloud.
 ```sh
 cd VocalAI
 ./build-app.sh          # release → dist/VocalAI.app
-./build-dmg.sh          # release + image disque → dist/VocalAI-<version>.dmg
+./build-dmg.sh          # release + image disque → dist/VocalAI-0.1.0.dmg
 ./run.sh                # debug, puis lance l'app
 ```
 
@@ -97,29 +64,16 @@ Après avoir accordé une autorisation, il faut parfois relancer l'application.
 | **Échap** | arrête la voix, reste à l'écoute |
 | **⌃⌥D** | décrit la fenêtre entière sous le curseur |
 | **⌃⌥S** | répète la dernière description |
-| **fn** ou **⌥ droit** (une tape seule) | où suis-je ? application, élément focalisé, fenêtre, champ |
-| **⌃⌥P** | pause / reprise de la voix |
-| **⌃⌥N** | suite du texte (paragraphe suivant) |
 | Relâcher ⌃⌥ | arrête immédiatement |
+
+Le menu permet aussi de couper **Annoncer les fenêtres et dialogues** : par
+défaut, une fenêtre, une feuille ou une boîte de dialogue qui apparaît est
+annoncée avec son titre et son contenu.
 
 Les touches d'activation se changent dans le menu **Touches d'activation ▸**.
 Les combinaisons à une seule touche (⌥ seul, ⌃ seul) sont déconseillées : elles
 se déclenchent aussi quand vous tapez avec cette touche. Les raccourcis
-ponctuels ⌃⌥D, ⌃⌥S, ⌃⌥P et ⌃⌥N restent, eux, toujours sur ⌃⌥. La touche
-d'annonce se choisit dans le menu **Touche d'annonce ▸** : **⌥ droit** (défaut)
-ou **fn** (🌐). Elle est lue par une capture d'événements (`flagsChanged`), pas
-par un raccourci Carbon. Une tape accompagnée d'une autre touche — fn+←, ou
-⌥+e pour taper « é » — est ignorée.
-
-## Aides à l'écoute
-
-- **Annonce des changements** — une fenêtre, une feuille ou une boîte de dialogue
-  qui apparaît est annoncée avec son titre et son contenu (menu, désactivable).
-- **Sons d'état** — deux notes courtes distinguent « j'écoute » de « j'arrête »,
-  sans dépendre de l'anneau visuel (menu, désactivable).
-- **Formulaires** — un champ est décrit avec son nom, s'il est obligatoire, son
-  contenu ou son exemple, et s'il est en erreur.
-- **Vitesse de lecture** — 0,9× / 1,0× / 1,1×, commune à la voix Apple et à Kokoro.
+ponctuels ⌃⌥D et ⌃⌥S restent, eux, toujours sur ⌃⌥.
 
 L'anneau autour de l'élément indique l'état : bleu = écoute, orange = analyse,
 vert = parole. Le menu de la barre des menus permet de changer la voix, le mode
