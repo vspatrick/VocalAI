@@ -18,6 +18,9 @@ Maintenez **⌃⌥**, promenez la souris : le paragraphe est lu, le bouton est n
 avec son état, l'image est décrite. Relâchez, ça s'arrête. Pas de fenêtre, pas de
 copier-coller, pas de cloud.
 
+> L'app est née pour mon père, malvoyant : elle lui permet d'entendre ce qu'il ne
+> peut plus lire à l'écran.
+
 ## Ce que ça donne
 
 | Vous pointez… | Vous entendez |
