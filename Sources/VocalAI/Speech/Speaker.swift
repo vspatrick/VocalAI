@@ -126,6 +126,25 @@ final class Speaker {
     }
   }
 
+  /// Pauses or resumes whatever is currently being said, whichever engine.
+  func togglePause() {
+    if synthesizer.isSpeaking {
+      if synthesizer.isPaused {
+        synthesizer.continueSpeaking()
+      } else {
+        synthesizer.pauseSpeaking(at: .word)
+      }
+      return
+    }
+    if let player {
+      if player.isPlaying {
+        player.pause()
+      } else {
+        player.play()
+      }
+    }
+  }
+
   func stop() {
     generation += 1
     queue.removeAll()
@@ -164,7 +183,7 @@ final class Speaker {
       do {
         let data = try await KokoroService.shared.synthesize(
           text,
-          speed: Settings.shared.kokoroSpeed
+          speed: Settings.shared.speechRate
         )
         if gen != generation || Task.isCancelled { return }
         try await play(data, generation: gen)
@@ -185,10 +204,16 @@ final class Speaker {
       throw KokoroError.badResponse(0)
     }
     player = audioPlayer
-    while audioPlayer.isPlaying {
+    while true {
       if gen != generation || Task.isCancelled {
         audioPlayer.stop()
         throw CancellationError()
+      }
+      if !audioPlayer.isPlaying {
+        // Paused players report isPlaying == false; only stop when the clip ended.
+        if audioPlayer.currentTime >= audioPlayer.duration - 0.05 {
+          break
+        }
       }
       try await Task.sleep(nanoseconds: 40_000_000)
     }
@@ -202,7 +227,7 @@ final class Speaker {
     guard !clean.isEmpty else { return }
     let utterance = AVSpeechUtterance(string: clean)
     utterance.voice = currentVoice
-    utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+    utterance.rate = AVSpeechUtteranceDefaultSpeechRate * Float(Settings.shared.speechRate)
     utterance.pitchMultiplier = 1.0
     utterance.volume = 1.0
     utterance.postUtteranceDelay = 0.02
@@ -221,7 +246,7 @@ final class Speaker {
           skip -= 1
           return
         }
-        if !self.synthesizer.isSpeaking && self.queue.isEmpty {
+        if !self.synthesizer.isSpeaking && !self.synthesizer.isPaused && self.queue.isEmpty {
           self.stateTimer?.invalidate()
           self.stateTimer = nil
           self.setSpeaking(false)

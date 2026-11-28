@@ -19,6 +19,9 @@ final class Settings {
     static let kokoroSpeed = "vocalai.kokoroSpeed"
     static let translateEnglish = "vocalai.translateEnglish"
     static let activation = "vocalai.activation"
+    static let announceChanges = "vocalai.announceChanges"
+    static let earcons = "vocalai.earcons"
+    static let speechRate = "vocalai.speechRate"
   }
 
   var detail: FastPathComposer.Detail {
@@ -79,10 +82,28 @@ final class Settings {
 
   /// 0.9 = plus lent et posé, 1.1 = plus vif.
   var kokoroSpeed: Double {
+    get { speechRate }
+    set { speechRate = newValue }
+  }
+
+  /// Vitesse commune aux deux moteurs (0,8 à 1,2).
+  var speechRate: Double {
     get {
-      let value = defaults.double(forKey: Key.kokoroSpeed)
+      let value = defaults.double(forKey: Key.speechRate)
       return value > 0 ? value : 1.0
     }
-    set { defaults.set(newValue, forKey: Key.kokoroSpeed) }
+    set { defaults.set(newValue, forKey: Key.speechRate) }
+  }
+
+  /// Annonce les fenêtres et dialogues qui apparaissent.
+  var announceChanges: Bool {
+    get { defaults.object(forKey: Key.announceChanges) as? Bool ?? true }
+    set { defaults.set(newValue, forKey: Key.announceChanges) }
+  }
+
+  /// Petits sons d'état : écoute, arrêt.
+  var earcons: Bool {
+    get { defaults.object(forKey: Key.earcons) as? Bool ?? true }
+    set { defaults.set(newValue, forKey: Key.earcons) }
   }
 }

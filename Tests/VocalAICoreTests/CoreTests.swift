@@ -412,13 +412,15 @@ final class FrenchStringsTests: XCTestCase {
 final class LanguageDetectorTests: XCTestCase {
   func testDetectsEnglishSentence() {
     XCTAssertTrue(
-      LanguageDetector.isEnglish("The quick brown fox jumps over the lazy dog and keeps running away.")
+      LanguageDetector.isEnglish(
+        "The quick brown fox jumps over the lazy dog and keeps running away.")
     )
   }
 
   func testIgnoresFrenchSentence() {
     XCTAssertFalse(
-      LanguageDetector.isEnglish("Le renard brun rapide saute par-dessus le chien paresseux du voisin.")
+      LanguageDetector.isEnglish(
+        "Le renard brun rapide saute par-dessus le chien paresseux du voisin.")
     )
   }
 
@@ -458,5 +460,57 @@ final class ActivationModifiersTests: XCTestCase {
     for option in ActivationModifiers.allCases {
       XCTAssertEqual(ActivationModifiers(rawValue: option.rawValue), option)
     }
+  }
+}
+
+final class FormFieldTests: XCTestCase {
+  let composer = FastPathComposer()
+
+  func testEmptyRequiredField() {
+    let target = PointerTarget(
+      role: "AXTextField",
+      title: "Adresse e-mail",
+      isRequired: true,
+      kind: .text
+    )
+    XCTAssertEqual(
+      composer.compose(target, detail: .court)?.text,
+      "Champ de texte « Adresse e-mail » : obligatoire, vide."
+    )
+  }
+
+  func testFieldWithPlaceholder() {
+    let target = PointerTarget(
+      role: "AXTextField",
+      title: "Recherche",
+      placeholder: "Rechercher sur le web",
+      kind: .text
+    )
+    XCTAssertEqual(
+      composer.compose(target, detail: .court)?.text,
+      "Champ de texte « Recherche » : vide, exemple « Rechercher sur le web »."
+    )
+  }
+
+  func testInvalidField() {
+    let target = PointerTarget(
+      role: "AXTextField",
+      title: "Code postal",
+      value: "75",
+      isInvalid: true,
+      kind: .text
+    )
+    XCTAssertEqual(
+      composer.compose(target, detail: .court)?.text,
+      "Champ de texte « Code postal » : en erreur, contient « 75 »."
+    )
+  }
+
+  func testSecureField() {
+    let target = PointerTarget(role: "AXSecureTextField", title: "Mot de passe", kind: .text)
+    XCTAssertEqual(
+      composer.compose(target, detail: .court)?.text,
+      "Champ de texte sécurisé « Mot de passe » : vide."
+    )
   }
 }

@@ -23,6 +23,27 @@ final class PointerResolver {
     return snapshot(element)
   }
 
+  /// Snapshot for an element obtained elsewhere (window notifications).
+  func resolve(element: AXUIElement) -> PointerTarget {
+    snapshot(element)
+  }
+
+  /// The element that currently has keyboard focus.
+  func focusedTarget() -> PointerTarget? {
+    guard AXIsProcessTrusted() else { return nil }
+    var raw: CFTypeRef?
+    guard
+      AXUIElementCopyAttributeValue(
+        systemWide,
+        kAXFocusedUIElementAttribute as CFString,
+        &raw
+      ) == .success, let raw, CFGetTypeID(raw) == AXUIElementGetTypeID()
+    else {
+      return nil
+    }
+    return snapshot(raw as! AXUIElement)
+  }
+
   func resolveWindow(at point: CGPoint) -> PointerTarget? {
     guard AXIsProcessTrusted() else { return nil }
     var element: AXUIElement?
@@ -52,6 +73,10 @@ final class PointerResolver {
     let selectedText = string(element, kAXSelectedTextAttribute)
     let enabled = bool(element, kAXEnabledAttribute) ?? true
     let focused = bool(element, kAXFocusedAttribute) ?? false
+    let required = bool(element, "AXRequired") ?? false
+    let invalidRaw = string(element, "AXInvalid")?.lowercased()
+    let invalid = invalidRaw == "true" || invalidRaw == "1" || invalidRaw == "attribute"
+    let placeholder = string(element, "AXPlaceholderValue")
     let actions = actionNames(element)
     let frame: PointerRect? = rect(element)
     let children = childSnapshots(element)
@@ -99,6 +124,9 @@ final class PointerResolver {
       selectedText: selectedText,
       isEnabled: enabled,
       isFocused: focused,
+      isRequired: required,
+      isInvalid: invalid,
+      placeholder: placeholder,
       actions: actions,
       frame: frame,
       appName: appName,
@@ -113,7 +141,7 @@ final class PointerResolver {
     return children.prefix(maxChildren).map { child in
       PointerChild(
         role: string(child, kAXRoleAttribute) ?? "",
-        title: string(child, kAXTitleAttribute),
+        title: string(child, kAXTitleAttribute) ?? stringValue(child, kAXValueAttribute),
         descriptionText: string(child, kAXDescriptionAttribute)
       )
     }

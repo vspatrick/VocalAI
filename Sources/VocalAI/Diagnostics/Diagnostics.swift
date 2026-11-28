@@ -314,6 +314,17 @@ enum Diagnostics {
     await MainActor.run { coordinator.shutdown() }
   }
 
+  static func whereAmITest() async {
+    print("=== VocalAI — où suis-je ? ===")
+    let coordinator = await MainActor.run { DescriptionCoordinator() }
+    await MainActor.run {
+      coordinator.onSpoken = { spoken in print("Voix : \(spoken)") }
+      coordinator.whereAmI()
+    }
+    try? await Task.sleep(nanoseconds: 4_000_000_000)
+    await MainActor.run { coordinator.shutdown() }
+  }
+
   @MainActor
   private static func makeTestImage() -> CGImage {
     let size = NSSize(width: 640, height: 240)

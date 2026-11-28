@@ -97,12 +97,25 @@ Après avoir accordé une autorisation, il faut parfois relancer l'application.
 | **Échap** | arrête la voix, reste à l'écoute |
 | **⌃⌥D** | décrit la fenêtre entière sous le curseur |
 | **⌃⌥S** | répète la dernière description |
+| **⌃⌥W** | où suis-je ? application, élément focalisé, fenêtre, champ |
+| **⌃⌥P** | pause / reprise de la voix |
+| **⌃⌥N** | suite du texte (paragraphe suivant) |
 | Relâcher ⌃⌥ | arrête immédiatement |
 
 Les touches d'activation se changent dans le menu **Touches d'activation ▸**.
 Les combinaisons à une seule touche (⌥ seul, ⌃ seul) sont déconseillées : elles
 se déclenchent aussi quand vous tapez avec cette touche. Les raccourcis
-ponctuels ⌃⌥D et ⌃⌥S restent, eux, toujours sur ⌃⌥.
+ponctuels ⌃⌥D, ⌃⌥S, ⌃⌥W, ⌃⌥P et ⌃⌥N restent, eux, toujours sur ⌃⌥.
+
+## Aides à l'écoute
+
+- **Annonce des changements** — une fenêtre, une feuille ou une boîte de dialogue
+  qui apparaît est annoncée avec son titre et son contenu (menu, désactivable).
+- **Sons d'état** — deux notes courtes distinguent « j'écoute » de « j'arrête »,
+  sans dépendre de l'anneau visuel (menu, désactivable).
+- **Formulaires** — un champ est décrit avec son nom, s'il est obligatoire, son
+  contenu ou son exemple, et s'il est en erreur.
+- **Vitesse de lecture** — 0,9× / 1,0× / 1,1×, commune à la voix Apple et à Kokoro.
 
 L'anneau autour de l'élément indique l'état : bleu = écoute, orange = analyse,
 vert = parole. Le menu de la barre des menus permet de changer la voix, le mode

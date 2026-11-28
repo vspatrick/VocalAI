@@ -27,6 +27,13 @@ public enum TargetClassifier {
     role.hasPrefix("AX") ? String(role.dropFirst(2)) : role
   }
 
+  /// Roles where the user types something: described as fields, not as text.
+  /// TextArea is deliberately excluded: it usually holds a document to read.
+  public static func isTextInput(_ role: String) -> Bool {
+    ["TextField", "SearchField", "SecureTextField", "ComboBox"]
+      .contains(normalize(role))
+  }
+
   public static func kind(
     role: String,
     subrole: String?,
