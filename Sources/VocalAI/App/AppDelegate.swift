@@ -89,8 +89,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       Task { try? await KokoroService.shared.startIfNeeded() }
     }
 
+    announceActivation()
+
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
       self?.showOnboardingIfNeeded()
+    }
+  }
+
+  /// Says « VocalAI activée » once the chosen voice can actually speak.
+  private func announceActivation() {
+    let phrase = "VocalAI activée."
+
+    guard settings.voiceEngine == .kokoro, KokoroPaths.isInstalled else {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+        self?.coordinator.preview(phrase)
+      }
+      return
+    }
+
+    // Kokoro takes a couple of seconds to load its model; wait for it so the
+    // announcement is in the chosen voice rather than the fallback one.
+    Task {
+      let deadline = Date().addingTimeInterval(8)
+      while !KokoroService.shared.isReady, Date() < deadline {
+        try? await Task.sleep(nanoseconds: 150_000_000)
+      }
+      coordinator.preview(phrase)
     }
   }
 
