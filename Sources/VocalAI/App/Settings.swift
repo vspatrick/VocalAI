@@ -2,6 +2,19 @@ import CoreGraphics
 import Foundation
 import VocalAICore
 
+/// Quelle touche unique déclenche « Où suis-je ? ».
+enum AnnouncementKey: String, CaseIterable, Sendable {
+  case function = "fn"
+  case rightOption = "rightOption"
+
+  var label: String {
+    switch self {
+    case .function: return "fn"
+    case .rightOption: return "⌥ droit"
+    }
+  }
+}
+
 /// Persistent user preferences. Small on purpose.
 @MainActor
 final class Settings {
@@ -22,6 +35,7 @@ final class Settings {
     static let announceChanges = "vocalai.announceChanges"
     static let earcons = "vocalai.earcons"
     static let speechRate = "vocalai.speechRate"
+    static let announceKey = "vocalai.announceKey"
   }
 
   var detail: FastPathComposer.Detail {
@@ -105,5 +119,15 @@ final class Settings {
   var earcons: Bool {
     get { defaults.object(forKey: Key.earcons) as? Bool ?? true }
     set { defaults.set(newValue, forKey: Key.earcons) }
+  }
+
+  var announcementKey: AnnouncementKey {
+    get {
+      guard let raw = defaults.string(forKey: Key.announceKey),
+        let value = AnnouncementKey(rawValue: raw)
+      else { return .function }
+      return value
+    }
+    set { defaults.set(newValue.rawValue, forKey: Key.announceKey) }
   }
 }

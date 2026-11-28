@@ -62,6 +62,7 @@ struct VocalAIApp {
   /// Runs an async headless command while keeping the main actor serviced
   /// (the main thread cannot block on a semaphore: MainActor work needs it).
   private static func runHeadless(_ operation: @escaping @Sendable () async -> Void) -> Never {
+    setvbuf(stdout, nil, _IONBF, 0)
     let finished = OSAllocatedUnfairLock(initialState: false)
     Task.detached {
       await operation()
@@ -82,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private let permissions = PermissionCenter.shared
   private let settings = Settings.shared
   private let changeWatcher = AXChangeWatcher()
-  private let fnWatcher = FnKeyWatcher()
+  private let announceKeyWatcher = AnnounceKeyWatcher()
   private var installProgress: String?
   private var lastMenuRebuild = Date.distantPast
 
@@ -159,7 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationWillTerminate(_ notification: Notification) {
     watcher.stop()
-    fnWatcher.stop()
+    announceKeyWatcher.stop()
     changeWatcher.stop()
     coordinator.shutdown()
     KokoroService.shared.shutdown()
@@ -222,9 +223,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       self?.coordinator.nextParagraph()
     }
 
-    // fn / globe : une tape seule remplace ⌃⌥W.
-    fnWatcher.onTap = { [weak self] in self?.coordinator.whereAmI() }
-    fnWatcher.start()
+    // Une tape sur la touche choisie remplace ⌃⌥W.
+    announceKeyWatcher.setMode(settings.announcementKey)
+    announceKeyWatcher.onTap = { [weak self] in self?.coordinator.whereAmI() }
+    announceKeyWatcher.start()
   }
 
   // MARK: - Menu
@@ -272,12 +274,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     menu.addItem(details)
 
     let whereAmI = NSMenuItem(
-      title: "Où suis-je ?  fn",
+      title: "Où suis-je ?  \(settings.announcementKey.label)",
       action: #selector(whereAmIAction),
       keyEquivalent: ""
     )
     whereAmI.target = self
     menu.addItem(whereAmI)
+    menu.addItem(announceKeyMenu())
 
     let pause = NSMenuItem(
       title: "Pause / reprendre  ⌃⌥P",
@@ -542,6 +545,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     return parent
   }
 
+  private func announceKeyMenu() -> NSMenuItem {
+    let parent = NSMenuItem(title: "Touche d'annonce", action: nil, keyEquivalent: "")
+    let submenu = NSMenu()
+    for key in AnnouncementKey.allCases {
+      let item = NSMenuItem(
+        title: key.label,
+        action: #selector(selectAnnounceKeyAction(_:)),
+        keyEquivalent: ""
+      )
+      item.target = self
+      item.representedObject = key.rawValue
+      item.state = settings.announcementKey == key ? .on : .off
+      submenu.addItem(item)
+    }
+    parent.submenu = submenu
+    return parent
+  }
+
   private func permissionsMenu() -> NSMenuItem {
     let parent = NSMenuItem(title: FrenchStrings.menuPermissions, action: nil, keyEquivalent: "")
     let submenu = NSMenu()
@@ -655,6 +676,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   @objc private func whereAmIAction() {
     coordinator.whereAmI()
+  }
+
+  @objc private func selectAnnounceKeyAction(_ sender: NSMenuItem) {
+    guard let raw = sender.representedObject as? String,
+      let key = AnnouncementKey(rawValue: raw)
+    else { return }
+    settings.announcementKey = key
+    announceKeyWatcher.setMode(key)
+    rebuildMenu()
   }
 
   @objc private func pauseAction() {

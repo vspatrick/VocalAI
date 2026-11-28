@@ -326,17 +326,20 @@ enum Diagnostics {
   }
 
   static func fnWatchTest() async {
-    print("=== fn : appuie sur la touche fn dans les 10 secondes ===")
-    var last = false
-    let deadline = Date().addingTimeInterval(10)
-    while Date() < deadline {
-      let down = CGEventSource.flagsState(.combinedSessionState).contains(.maskSecondaryFn)
-      if down != last {
-        print(down ? "fn enfoncée" : "fn relâchée")
-        last = down
+    print("=== touche d'annonce : appuie sur fn ET sur ⌥ droit (12 s) ===")
+    let watcher = await MainActor.run { AnnounceKeyWatcher() }
+    await MainActor.run {
+      watcher.onFlagsChanged = { flags, keyCode in
+        print(
+          "événement · keyCode=\(keyCode) · fn=\(flags.contains(.maskSecondaryFn)) · alt=\(flags.contains(.maskAlternate))"
+        )
       }
-      try? await Task.sleep(nanoseconds: 50_000_000)
+      watcher.onTap = { print("→ tape détectée") }
+      watcher.start()
+      print("capture : \(watcher.isUsingEventTap ? "event tap" : "sondage des drapeaux")")
     }
+    try? await Task.sleep(nanoseconds: 12_000_000_000)
+    await MainActor.run { watcher.stop() }
     print("=== fin ===")
   }
 
