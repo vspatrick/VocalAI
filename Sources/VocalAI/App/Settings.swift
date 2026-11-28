@@ -17,6 +17,7 @@ final class Settings {
     static let didHintVoice = "vocalai.didHintVoice"
     static let engine = "vocalai.engine"
     static let kokoroSpeed = "vocalai.kokoroSpeed"
+    static let translateEnglish = "vocalai.translateEnglish"
   }
 
   var detail: FastPathComposer.Detail {
@@ -57,6 +58,12 @@ final class Settings {
       return value
     }
     set { defaults.set(newValue.rawValue, forKey: Key.engine) }
+  }
+
+  /// Traduit automatiquement en français les phrases détectées comme anglaises.
+  var translateEnglish: Bool {
+    get { defaults.object(forKey: Key.translateEnglish) as? Bool ?? true }
+    set { defaults.set(newValue, forKey: Key.translateEnglish) }
   }
 
   /// 0.9 = plus lent et posé, 1.1 = plus vif.

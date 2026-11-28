@@ -92,6 +92,14 @@ L'icône de l'application :
 
 <p><img src="Packaging/icons/01-viseur-512.png" width="160" alt="Icône VocalAI"></p>
 
+## Traduction
+
+L'entrée **Traduire l'anglais en français** du menu (activée par défaut) fait
+passer les phrases détectées comme anglaises par le moteur de traduction de
+macOS, puis par le modèle local si la paire en→fr n'est pas installée. Seules
+les phrases complètes sont traduites : un bouton nommé « Save » garde son
+libellé d'origine, pour rester repérable à l'écran.
+
 ## Voix
 
 Deux moteurs, interchangeables dans **Voix** :

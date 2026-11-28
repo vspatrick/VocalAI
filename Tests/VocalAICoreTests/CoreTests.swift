@@ -407,3 +407,26 @@ final class FrenchStringsTests: XCTestCase {
     }
   }
 }
+
+final class LanguageDetectorTests: XCTestCase {
+  func testDetectsEnglishSentence() {
+    XCTAssertTrue(
+      LanguageDetector.isEnglish("The quick brown fox jumps over the lazy dog and keeps running away.")
+    )
+  }
+
+  func testIgnoresFrenchSentence() {
+    XCTAssertFalse(
+      LanguageDetector.isEnglish("Le renard brun rapide saute par-dessus le chien paresseux du voisin.")
+    )
+  }
+
+  func testIgnoresShortLabels() {
+    XCTAssertFalse(LanguageDetector.isEnglish("Save"))
+    XCTAssertFalse(LanguageDetector.isEnglish("Cancel"))
+  }
+
+  func testIgnoresNumbers() {
+    XCTAssertFalse(LanguageDetector.isEnglish("1234 5678 9012 3456"))
+  }
+}

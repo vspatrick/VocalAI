@@ -24,6 +24,7 @@ final class DescriptionCoordinator {
 
   private var dedup = TargetDeduplicator()
   private var visualTask: Task<Void, Never>?
+  private var translationTask: Task<Void, Never>?
   private var continuation: String?
   private var lastSpoken: String?
   private var currentTarget: PointerTarget?
@@ -72,6 +73,8 @@ final class DescriptionCoordinator {
     isInspecting = false
     visualTask?.cancel()
     visualTask = nil
+    translationTask?.cancel()
+    translationTask = nil
     speaker.stop()
     continuation = nil
     ring.hide()
@@ -94,6 +97,8 @@ final class DescriptionCoordinator {
       speaker.stop()
       visualTask?.cancel()
       visualTask = nil
+      translationTask?.cancel()
+      translationTask = nil
       setState(.listening)
       ring.setState(.listening)
       return
@@ -202,7 +207,30 @@ final class DescriptionCoordinator {
   private func speak(_ raw: String, continuation: String?) {
     visualTask?.cancel()
     visualTask = nil
+    translationTask?.cancel()
+    translationTask = nil
 
+    if settings.translateEnglish, LanguageDetector.isEnglish(raw) {
+      translateThenSpeak(raw, continuation: continuation)
+      return
+    }
+    speakNow(raw, continuation: continuation)
+  }
+
+  /// English sentence: translate first, then speak. The ring stays orange
+  /// while the translation runs so the pause is explained.
+  private func translateThenSpeak(_ text: String, continuation: String?) {
+    setState(.thinking)
+    ring.setState(.thinking)
+    translationTask = Task { @MainActor [weak self] in
+      guard let self else { return }
+      let french = await TranslationService.shared.french(for: text) ?? text
+      if Task.isCancelled { return }
+      self.speakNow(french, continuation: continuation)
+    }
+  }
+
+  private func speakNow(_ raw: String, continuation: String?) {
     let shaped = SpeechShaper.shape(raw)
     guard !shaped.isEmpty else { return }
 

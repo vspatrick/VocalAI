@@ -3,6 +3,7 @@ import AppKit
 import ApplicationServices
 import Foundation
 import FoundationModels
+import Translation
 import VocalAICore
 
 /// `VocalAI --diagnostic` prints what works on this Mac without needing the UI.
@@ -258,6 +259,35 @@ enum Diagnostics {
       print("=== fin du test ===")
     } catch {
       print("Échec : \(error.localizedDescription)")
+    }
+  }
+
+  static func translateTest(_ text: String) async {
+    print("=== VocalAI — test de traduction ===")
+    print("Texte : \(text)")
+    print("Détecté comme anglais : \(LanguageDetector.isEnglish(text) ? "oui" : "non")")
+
+    let source = Locale.Language(identifier: "en")
+    let target = Locale.Language(identifier: "fr")
+    let status = await LanguageAvailability().status(from: source, to: target)
+    switch status {
+    case .installed: print("Paire en→fr : installée")
+    case .supported: print("Paire en→fr : prise en charge, mais pas installée")
+    default: print("Paire en→fr : non prise en charge")
+    }
+
+    let service = await MainActor.run { TranslationService.shared }
+    let samples = [
+      text,
+      "Open the settings panel and choose the audio tab.",
+    ]
+    for (index, sample) in samples.enumerated() {
+      let start = Date()
+      let french = await service.french(for: sample)
+      print(
+        String(
+          format: "Traduction %d en %.0f ms :", index + 1, Date().timeIntervalSince(start) * 1000))
+      print("  \(french ?? "échec (aucun moteur disponible)")")
     }
   }
 

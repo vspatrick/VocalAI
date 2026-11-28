@@ -28,6 +28,14 @@ struct VocalAIApp {
     if CommandLine.arguments.contains("--kokoro-test") {
       runHeadless { await Diagnostics.kokoroTest() }
     }
+    if let index = CommandLine.arguments.firstIndex(of: "--translate") {
+      let next = index + 1
+      let text =
+        next < CommandLine.arguments.count
+        ? CommandLine.arguments[next]
+        : "The quick brown fox jumps over the lazy dog and keeps running through the field."
+      runHeadless { await Diagnostics.translateTest(text) }
+    }
 
     let application = NSApplication.shared
     let appDelegate = AppDelegate()
@@ -90,6 +98,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     announceActivation()
+
+    if settings.translateEnglish {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 6.0) {
+        Task { await TranslationService.shared.prewarm() }
+      }
+    }
 
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
       self?.showOnboardingIfNeeded()
@@ -251,6 +265,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     visualItem.target = self
     visualItem.state = settings.visualEnabled ? .on : .off
     menu.addItem(visualItem)
+
+    let translateItem = NSMenuItem(
+      title: "Traduire l'anglais en français",
+      action: #selector(toggleTranslateAction),
+      keyEquivalent: ""
+    )
+    translateItem.target = self
+    translateItem.state = settings.translateEnglish ? .on : .off
+    menu.addItem(translateItem)
 
     menu.addItem(.separator())
     menu.addItem(voiceMenu())
@@ -499,6 +522,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   @objc private func toggleVisualAction() {
     settings.visualEnabled.toggle()
+    rebuildMenu()
+  }
+
+  @objc private func toggleTranslateAction() {
+    settings.translateEnglish.toggle()
     rebuildMenu()
   }
 
