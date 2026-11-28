@@ -1,13 +1,43 @@
-<p align="center"><img src="Packaging/icons/01-viseur-512.png" width="120" alt="Icône VocalAI"></p>
+<p align="center"><img src="Packaging/icons/01-viseur-512.png" width="128" alt="Icône VocalAI"></p>
 
-# VocalAI
+<h1 align="center">VocalAI</h1>
 
-Une application de barre des menus qui **décrit à voix haute, en français, ce qui
-se trouve sous le curseur** : elle lit le texte, nomme le bouton survolé, résume
-la fenêtre ou décrit une image.
+<p align="center"><strong>Pointez. Écoutez. En français.</strong><br>
+Un lecteur d'écran pour macOS qui décrit à voix haute ce qui se trouve sous votre curseur.</p>
 
-Tout reste sur le Mac : reconnaissance d'écran locale, modèle Apple Intelligence
-local, voix française du système. Aucune image n'est envoyée sur le réseau.
+<p align="center">
+  <a href="https://github.com/vspatrick/VocalAI/releases/latest">Télécharger</a> ·
+  <a href="#utilisation">Utilisation</a> ·
+  <a href="#compiler">Compiler</a> ·
+  <a href="LICENSE">MIT</a>
+</p>
+
+---
+
+Maintenez **⌃⌥**, promenez la souris : le paragraphe est lu, le bouton est nommé
+avec son état, l'image est décrite. Relâchez, ça s'arrête. Pas de fenêtre, pas de
+copier-coller, pas de cloud.
+
+## Ce que ça donne
+
+| Vous pointez… | Vous entendez |
+|---|---|
+| un paragraphe | le texte, lu tel quel |
+| un bouton | « Bouton « Enregistrer ». » — et son effet s'il est documenté |
+| une case à cocher | « Case à cocher « Sons », cochée. » |
+| un graphique | une description en deux phrases, générée localement |
+| une fenêtre | « Fenêtre « Réglages » de Safari. On y trouve un bouton… » |
+
+## Pourquoi celui-ci
+
+- **Instantané là où ça compte** — texte et contrôles sortent de l'arbre
+  d'accessibilité en quelques dizaines de millisecondes, sans modèle.
+- **Tout reste sur le Mac** — capture, OCR, compréhension et voix sont locaux.
+  Aucune image n'est envoyée sur le réseau.
+- **Toujours en français** — interface, phrases, voix. Les contenus anglais sont
+  traduits automatiquement si vous activez l'option.
+- **Pensé pour 8 Go** — le modèle n'est sollicité que pour les pixels ; le reste
+  est déterministe.
 
 ## Prérequis
 
@@ -20,7 +50,7 @@ local, voix française du système. Aucune image n'est envoyée sur le réseau.
 ```sh
 cd VocalAI
 ./build-app.sh          # release → dist/VocalAI.app
-./build-dmg.sh          # release + image disque → dist/VocalAI-0.1.0.dmg
+./build-dmg.sh          # release + image disque → dist/VocalAI-<version>.dmg
 ./run.sh                # debug, puis lance l'app
 ```
 
