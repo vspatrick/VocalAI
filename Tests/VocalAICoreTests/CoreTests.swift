@@ -550,3 +550,29 @@ final class FnTapDetectorTests: XCTestCase {
     XCTAssertFalse(detector.update(fnDown: false, at: Date(), companionKeyDown: false))
   }
 }
+
+final class TextCompletenessTests: XCTestCase {
+  func testDetectsCutSentence() {
+    XCTAssertTrue(TextCompleteness.looksTruncated("il est probable que"))
+  }
+
+  func testCompleteSentenceIsFine() {
+    XCTAssertFalse(TextCompleteness.looksTruncated("Le bouton Enregistrer se trouve en haut."))
+    XCTAssertFalse(TextCompleteness.looksTruncated("Vraiment ?"))
+    XCTAssertFalse(TextCompleteness.looksTruncated("Fin…"))
+  }
+
+  func testShortLabelsAreIgnored() {
+    XCTAssertFalse(TextCompleteness.looksTruncated("Enregistrer"))
+    XCTAssertFalse(TextCompleteness.looksTruncated("OK"))
+  }
+
+  func testHeadingsAreNotProse() {
+    XCTAssertFalse(TextCompleteness.looksTruncated("Réglages de sécurité"))
+    XCTAssertFalse(TextCompleteness.looksTruncated("Contrôle de l'appareil"))
+  }
+
+  func testProseWithoutPunctuationIsTruncated() {
+    XCTAssertTrue(TextCompleteness.looksTruncated("Le bouton Enregistrer se trouve en haut à droite"))
+  }
+}

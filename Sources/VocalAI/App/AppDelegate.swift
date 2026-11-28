@@ -34,6 +34,9 @@ struct VocalAIApp {
     if CommandLine.arguments.contains("--announce-test") {
       runHeadless { await Diagnostics.announceKeyTest() }
     }
+    if CommandLine.arguments.contains("--ocr-test") {
+      runHeadless { await Diagnostics.ocrParagraphTest() }
+    }
     if CommandLine.arguments.contains("--whereami") {
       runHeadless { await Diagnostics.whereAmITest() }
     }

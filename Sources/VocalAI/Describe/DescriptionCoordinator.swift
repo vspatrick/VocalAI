@@ -244,11 +244,67 @@ final class DescriptionCoordinator {
       return
     }
 
+    // A paragraph split by inline formatting often ends mid-sentence in the
+    // accessibility tree. Re-read the visible area so the whole sentence is said.
+    let textRoles: Set<String> = ["StaticText", "Heading"]
+    if target.kind == .text,
+      textRoles.contains(TargetClassifier.normalize(target.role)),
+      TextCompleteness.looksTruncated(result.text),
+      CGPreflightScreenCaptureAccess()
+    {
+      readVisibleParagraph(fallback: result)
+      return
+    }
+
     if result.preferVisual, settings.visualEnabled, visual.availability() == .ready {
       runVisual(target, fallback: result)
       return
     }
     speak(result.text, continuation: result.continuation)
+  }
+
+  /// OCR of the paragraph around the cursor, used when AX text is fragmented.
+  private func readVisibleParagraph(fallback: FastPathComposer.Result) {
+    visualTask?.cancel()
+    let point = currentAXPoint
+    let screenRect = axFrameOfScreen(at: point)
+    let displayID = displayID(at: point)
+    let scale = scale(at: point)
+    let rect = CursorRegion.region(
+      around: point,
+      size: CGSize(width: 760, height: 440),
+      in: screenRect
+    )
+
+    setState(.thinking)
+    ring.setState(.thinking)
+    if speaker.isSpeaking { speaker.stop() }
+
+    visualTask = Task { @MainActor [weak self] in
+      guard let self else { return }
+      do {
+        let image = try await self.capturer.capture(rect: rect, displayID: displayID)
+        let lines = await self.recognizer.recognize(
+          image: image,
+          origin: rect.origin,
+          scale: scale
+        )
+        if Task.isCancelled { return }
+        let paragraph = ParagraphExtractor.nearestParagraph(
+          lines: lines,
+          cursor: point,
+          maxChars: 600
+        )
+        if let paragraph, paragraph.count > fallback.text.count {
+          self.speak(paragraph, continuation: nil)
+        } else {
+          self.speak(fallback.text, continuation: fallback.continuation)
+        }
+      } catch {
+        if Task.isCancelled { return }
+        self.speak(fallback.text, continuation: fallback.continuation)
+      }
+    }
   }
 
   private func speak(_ raw: String, continuation: String?) {

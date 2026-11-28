@@ -378,6 +378,57 @@ enum Diagnostics {
     event.post(tap: .cgSessionEventTap)
   }
 
+  static func ocrParagraphTest() async {
+    print("=== OCR : reconstruction d'un paragraphe ===")
+    let lines = [
+      "Notez que si votre Mac énonce des éléments sans que vous n'ayez rien configuré, il",
+      "est probable que VoiceOver soit activé par inadvertance. Pour le désactiver",
+      "rapidement, maintenez la commande enfoncée tout en appuyant trois fois sur la",
+      "touche Touch ID (si disponible).",
+    ]
+    let image = await MainActor.run { renderParagraph(lines) }
+    let recognizer = TextRecognizer()
+    let recognized = await recognizer.recognize(
+      image: image,
+      origin: .zero,
+      scale: 2
+    )
+    print("lignes reconnues : \(recognized.count)")
+    let paragraph = ParagraphExtractor.nearestParagraph(
+      lines: recognized,
+      cursor: CGPoint(x: 400, y: 60),
+      maxChars: 600
+    )
+    print("paragraphe :")
+    print(paragraph ?? "(aucun)")
+  }
+
+  @MainActor
+  private static func renderParagraph(_ lines: [String]) -> CGImage {
+    let width = 1800
+    let height = 600
+    let rep = NSBitmapImageRep(
+      bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height,
+      bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+      colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+    )!
+    rep.size = NSSize(width: CGFloat(width), height: CGFloat(height))
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+    NSColor.white.setFill()
+    NSRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)).fill()
+    let attributes: [NSAttributedString.Key: Any] = [
+      .font: NSFont.systemFont(ofSize: 30, weight: .regular),
+      .foregroundColor: NSColor.black,
+    ]
+    for (index, line) in lines.enumerated() {
+      let y = CGFloat(height) - 90 - CGFloat(index) * 70
+      (line as NSString).draw(at: NSPoint(x: 40, y: y), withAttributes: attributes)
+    }
+    NSGraphicsContext.restoreGraphicsState()
+    return rep.cgImage!
+  }
+
   @MainActor
   private static func makeTestImage() -> CGImage {
     let size = NSSize(width: 640, height: 240)
