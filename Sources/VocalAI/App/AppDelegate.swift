@@ -1,0 +1,608 @@
+import AppKit
+import Carbon.HIToolbox
+import VocalAICore
+import os
+
+@main
+struct VocalAIApp {
+  static var delegate: AppDelegate?
+
+  static func main() {
+    if CommandLine.arguments.contains("--diagnostic") {
+      runHeadless { await Diagnostics.run() }
+    }
+    if CommandLine.arguments.contains("--describe-once") {
+      runHeadless { await Diagnostics.describeOnce() }
+    }
+    if let index = CommandLine.arguments.firstIndex(of: "--inspect") {
+      let next = index + 1
+      let seconds =
+        next < CommandLine.arguments.count
+        ? Double(CommandLine.arguments[next]) ?? 4
+        : 4
+      runHeadless { await Diagnostics.simulateInspect(seconds: seconds) }
+    }
+    if CommandLine.arguments.contains("--kokoro-install") {
+      runHeadless { await Diagnostics.kokoroInstall() }
+    }
+    if CommandLine.arguments.contains("--kokoro-test") {
+      runHeadless { await Diagnostics.kokoroTest() }
+    }
+
+    let application = NSApplication.shared
+    let appDelegate = AppDelegate()
+    delegate = appDelegate
+    application.delegate = appDelegate
+    application.setActivationPolicy(.accessory)
+    application.run()
+  }
+
+  /// Runs an async headless command while keeping the main actor serviced
+  /// (the main thread cannot block on a semaphore: MainActor work needs it).
+  private static func runHeadless(_ operation: @escaping @Sendable () async -> Void) -> Never {
+    let finished = OSAllocatedUnfairLock(initialState: false)
+    Task.detached {
+      await operation()
+      finished.withLock { $0 = true }
+    }
+    while !finished.withLock({ $0 }) {
+      RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    }
+    exit(0)
+  }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+  private var statusItem: NSStatusItem?
+  private let watcher = ModifierWatcher()
+  private let coordinator = DescriptionCoordinator()
+  private let permissions = PermissionCenter.shared
+  private let settings = Settings.shared
+  private var installProgress: String?
+  private var lastMenuRebuild = Date.distantPast
+
+  private enum Hotkey {
+    static let describeWindow: UInt32 = 1
+    static let repeatLast: UInt32 = 2
+  }
+
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    NSApp.setActivationPolicy(.accessory)
+    setupStatusItem()
+    setupHotkeys()
+    setupWatcher()
+
+    coordinator.onStateChange = { [weak self] state in
+      self?.updateStatusIcon(for: state)
+    }
+
+    KokoroService.shared.onStatusChange = { [weak self] _ in
+      self?.rebuildMenu()
+    }
+
+    if KokoroPaths.isInstalled {
+      KokoroPaths.killStaleServers()
+    }
+
+    if settings.voiceEngine == .kokoro, KokoroPaths.isInstalled {
+      Task { try? await KokoroService.shared.startIfNeeded() }
+    }
+
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+      self?.showOnboardingIfNeeded()
+    }
+  }
+
+  func applicationWillTerminate(_ notification: Notification) {
+    watcher.stop()
+    coordinator.shutdown()
+    KokoroService.shared.shutdown()
+  }
+
+  // MARK: - Setup
+
+  private func setupStatusItem() {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    if let button = item.button {
+      button.image = StatusGlyph.reticle()
+      button.toolTip = FrenchStrings.menuHint
+    }
+
+    let menu = NSMenu()
+    menu.delegate = self
+    item.menu = menu
+    statusItem = item
+    rebuildMenu()
+  }
+
+  private func setupWatcher() {
+    watcher.onBecomeActive = { [weak self] in self?.coordinator.begin() }
+    watcher.onBecomeInactive = { [weak self] in self?.coordinator.end() }
+    watcher.onTick = { [weak self] escapePressed in
+      self?.coordinator.tick(escapePressed: escapePressed)
+    }
+    watcher.start()
+  }
+
+  private func setupHotkeys() {
+    let modifiers = controlKey | optionKey
+    HotkeyManager.shared.register(
+      keyCode: kVK_ANSI_D,
+      carbonModifiers: modifiers,
+      id: Hotkey.describeWindow
+    ) { [weak self] in
+      self?.coordinator.describeWindow()
+    }
+    HotkeyManager.shared.register(
+      keyCode: kVK_ANSI_S,
+      carbonModifiers: modifiers,
+      id: Hotkey.repeatLast
+    ) { [weak self] in
+      self?.coordinator.repeatLast()
+    }
+  }
+
+  // MARK: - Menu
+
+  func menuWillOpen(_ menu: NSMenu) {
+    rebuildMenu()
+  }
+
+  private func rebuildMenu() {
+    guard let menu = statusItem?.menu else { return }
+    menu.removeAllItems()
+
+    let hint = NSMenuItem(title: FrenchStrings.menuHint, action: nil, keyEquivalent: "")
+    hint.isEnabled = false
+    menu.addItem(hint)
+    menu.addItem(.separator())
+
+    let describe = NSMenuItem(
+      title: FrenchStrings.menuDescribeWindow,
+      action: #selector(describeWindowAction),
+      keyEquivalent: ""
+    )
+    describe.target = self
+    menu.addItem(describe)
+
+    let repeatItem = NSMenuItem(
+      title: FrenchStrings.menuRepeat,
+      action: #selector(repeatAction),
+      keyEquivalent: ""
+    )
+    repeatItem.target = self
+    menu.addItem(repeatItem)
+
+    let details = NSMenuItem(
+      title: "Plus de détails",
+      action: #selector(detailsAction),
+      keyEquivalent: ""
+    )
+    details.target = self
+    menu.addItem(details)
+    menu.addItem(.separator())
+
+    let detailedMode = NSMenuItem(
+      title: FrenchStrings.menuDetails,
+      action: #selector(toggleDetailAction),
+      keyEquivalent: ""
+    )
+    detailedMode.target = self
+    detailedMode.state = settings.detail == .detaille ? .on : .off
+    menu.addItem(detailedMode)
+
+    let ringItem = NSMenuItem(
+      title: "Afficher l'anneau sous le curseur",
+      action: #selector(toggleRingAction),
+      keyEquivalent: ""
+    )
+    ringItem.target = self
+    ringItem.state = settings.ringEnabled ? .on : .off
+    menu.addItem(ringItem)
+
+    let visualItem = NSMenuItem(
+      title: "Décrire les images avec le modèle local",
+      action: #selector(toggleVisualAction),
+      keyEquivalent: ""
+    )
+    visualItem.target = self
+    visualItem.state = settings.visualEnabled ? .on : .off
+    menu.addItem(visualItem)
+
+    menu.addItem(.separator())
+    menu.addItem(voiceMenu())
+    menu.addItem(permissionsMenu())
+    menu.addItem(statusMenuItem())
+    menu.addItem(.separator())
+
+    let quit = NSMenuItem(
+      title: FrenchStrings.menuQuit,
+      action: #selector(quitAction),
+      keyEquivalent: "q"
+    )
+    quit.target = self
+    menu.addItem(quit)
+  }
+
+  private func voiceMenu() -> NSMenuItem {
+    let parent = NSMenuItem(title: FrenchStrings.menuVoice, action: nil, keyEquivalent: "")
+    let submenu = NSMenu()
+
+    let apple = NSMenuItem(
+      title: "Apple — \(Speaker.appleVoiceName)",
+      action: #selector(selectEngineAction(_:)),
+      keyEquivalent: ""
+    )
+    apple.target = self
+    apple.representedObject = VoiceEngine.apple.rawValue
+    apple.state = settings.voiceEngine == .apple ? .on : .off
+    submenu.addItem(apple)
+
+    if KokoroPaths.isInstalled {
+      let kokoro = NSMenuItem(
+        title: "Kokoro — neuronale (ff_siwis)",
+        action: #selector(selectEngineAction(_:)),
+        keyEquivalent: ""
+      )
+      kokoro.target = self
+      kokoro.representedObject = VoiceEngine.kokoro.rawValue
+      kokoro.state = settings.voiceEngine == .kokoro ? .on : .off
+      submenu.addItem(kokoro)
+
+      if let status = kokoroStatusTitle() {
+        let statusItem = NSMenuItem(title: status, action: nil, keyEquivalent: "")
+        statusItem.isEnabled = false
+        submenu.addItem(statusItem)
+      }
+    } else {
+      let title: String
+      if let installProgress {
+        title = "Installation de Kokoro… \(installProgress)"
+      } else {
+        title = "Installer la voix Kokoro… (~400 Mo)"
+      }
+      let install = NSMenuItem(
+        title: title,
+        action: #selector(installKokoroAction),
+        keyEquivalent: ""
+      )
+      install.target = self
+      install.isEnabled = installProgress == nil
+      submenu.addItem(install)
+    }
+
+    submenu.addItem(.separator())
+    let speedParent = NSMenuItem(title: "Débit Kokoro", action: nil, keyEquivalent: "")
+    let speedMenu = NSMenu()
+    for value in [0.9, 1.0, 1.1] {
+      let item = NSMenuItem(
+        title: String(format: "%.1f×", value),
+        action: #selector(selectSpeedAction(_:)),
+        keyEquivalent: ""
+      )
+      item.target = self
+      item.representedObject = value
+      item.state = abs(settings.kokoroSpeed - value) < 0.01 ? .on : .off
+      speedMenu.addItem(item)
+    }
+    speedParent.submenu = speedMenu
+    submenu.addItem(speedParent)
+
+    submenu.addItem(.separator())
+
+    let automatic = NSMenuItem(
+      title: "Voix Apple : automatique (la meilleure)",
+      action: #selector(selectVoiceAction(_:)),
+      keyEquivalent: ""
+    )
+    automatic.target = self
+    automatic.representedObject = ""
+    automatic.state = settings.voiceIdentifier == nil ? .on : .off
+    submenu.addItem(automatic)
+
+    for voice in Speaker.installedFrenchVoices {
+      let qualityMark: String
+      switch voice.quality {
+      case 3: qualityMark = " (premium)"
+      case 2: qualityMark = " (améliorée)"
+      default: qualityMark = ""
+      }
+      let item = NSMenuItem(
+        title: "\(voice.name)\(qualityMark) — \(voice.language)",
+        action: #selector(selectVoiceAction(_:)),
+        keyEquivalent: ""
+      )
+      item.target = self
+      item.representedObject = voice.id
+      item.state = settings.voiceIdentifier == voice.id ? .on : .off
+      submenu.addItem(item)
+    }
+
+    if FrenchVoicePicker.needsBetterVoice(Speaker.installedFrenchVoices) {
+      let hint = NSMenuItem(
+        title: "Télécharger une voix Apple améliorée…",
+        action: #selector(openSpeechSettingsAction),
+        keyEquivalent: ""
+      )
+      hint.target = self
+      submenu.addItem(hint)
+    }
+
+    parent.submenu = submenu
+    return parent
+  }
+
+  private func kokoroStatusTitle() -> String? {
+    switch KokoroService.shared.status {
+    case .notInstalled:
+      return nil
+    case .stopped:
+      return "Moteur Kokoro : arrêté"
+    case .starting:
+      return "Moteur Kokoro : démarrage…"
+    case .ready:
+      return "Moteur Kokoro : prêt"
+    case .failed(let message):
+      return "Moteur Kokoro : échec — \(String(message.prefix(50)))"
+    }
+  }
+
+  private func permissionsMenu() -> NSMenuItem {
+    let parent = NSMenuItem(title: FrenchStrings.menuPermissions, action: nil, keyEquivalent: "")
+    let submenu = NSMenu()
+
+    let accessibility = NSMenuItem(
+      title: accessibilityItemTitle(),
+      action: #selector(openAccessibilityAction),
+      keyEquivalent: ""
+    )
+    accessibility.target = self
+    submenu.addItem(accessibility)
+
+    let screen = NSMenuItem(
+      title: screenItemTitle(),
+      action: #selector(openScreenRecordingAction),
+      keyEquivalent: ""
+    )
+    screen.target = self
+    submenu.addItem(screen)
+
+    submenu.addItem(.separator())
+    let request = NSMenuItem(
+      title: "Demander les autorisations",
+      action: #selector(requestPermissionsAction),
+      keyEquivalent: ""
+    )
+    request.target = self
+    submenu.addItem(request)
+
+    parent.submenu = submenu
+    return parent
+  }
+
+  private func accessibilityItemTitle() -> String {
+    permissions.accessibilityGranted
+      ? "Accessibilité : accordée"
+      : "Accessibilité : à accorder…"
+  }
+
+  private func screenItemTitle() -> String {
+    permissions.screenRecordingGranted
+      ? "Enregistrement de l'écran : accordé"
+      : "Enregistrement de l'écran : à accorder…"
+  }
+
+  private func statusMenuItem() -> NSMenuItem {
+    let visual = VisualDescriber()
+    var parts: [String] = []
+    switch settings.voiceEngine {
+    case .apple:
+      parts.append("Voix : Apple \(Speaker.appleVoiceName)")
+    case .kokoro:
+      parts.append("Voix : Kokoro (\(kokoroStatusTitle() ?? "—"))")
+    }
+    switch visual.availability() {
+    case .ready:
+      parts.append("Modèle local : prêt")
+    case .unavailable:
+      parts.append("Modèle local : indisponible")
+    }
+    let item = NSMenuItem(title: parts.joined(separator: " · "), action: nil, keyEquivalent: "")
+    item.isEnabled = false
+    return item
+  }
+
+  // MARK: - Actions
+
+  @objc private func describeWindowAction() {
+    coordinator.describeWindow()
+  }
+
+  @objc private func repeatAction() {
+    coordinator.repeatLast()
+  }
+
+  @objc private func detailsAction() {
+    coordinator.moreDetails()
+  }
+
+  @objc private func toggleDetailAction() {
+    settings.detail = settings.detail == .court ? .detaille : .court
+    rebuildMenu()
+  }
+
+  @objc private func toggleRingAction() {
+    settings.ringEnabled.toggle()
+    rebuildMenu()
+  }
+
+  @objc private func toggleVisualAction() {
+    settings.visualEnabled.toggle()
+    rebuildMenu()
+  }
+
+  @objc private func selectVoiceAction(_ sender: NSMenuItem) {
+    let identifier = sender.representedObject as? String ?? ""
+    settings.voiceIdentifier = identifier.isEmpty ? nil : identifier
+    settings.voiceEngine = .apple
+    KokoroService.shared.shutdown()
+    coordinator.reloadVoice()
+    rebuildMenu()
+  }
+
+  @objc private func selectEngineAction(_ sender: NSMenuItem) {
+    let engine = VoiceEngine(rawValue: sender.representedObject as? String ?? "") ?? .apple
+    switch engine {
+    case .apple:
+      settings.voiceEngine = .apple
+      KokoroService.shared.shutdown()
+      coordinator.reloadVoice()
+      rebuildMenu()
+      coordinator.preview("Voix Apple. Le bouton Enregistrer se trouve en haut à droite.")
+    case .kokoro:
+      guard KokoroPaths.isInstalled else {
+        installKokoroAction()
+        return
+      }
+      settings.voiceEngine = .kokoro
+      rebuildMenu()
+      Task {
+        do {
+          try await KokoroService.shared.startIfNeeded()
+          rebuildMenu()
+          coordinator.preview(
+            "Voix Kokoro. Le bouton Enregistrer se trouve en haut à droite, il enregistre vos modifications."
+          )
+        } catch {
+          settings.voiceEngine = .apple
+          rebuildMenu()
+          showAlert(title: "Kokoro indisponible", message: error.localizedDescription)
+        }
+      }
+    }
+  }
+
+  @objc private func selectSpeedAction(_ sender: NSMenuItem) {
+    if let value = sender.representedObject as? Double {
+      settings.kokoroSpeed = value
+    }
+    rebuildMenu()
+  }
+
+  @objc private func installKokoroAction() {
+    guard installProgress == nil else { return }
+    installProgress = "préparation…"
+    rebuildMenu()
+
+    Task {
+      do {
+        try await KokoroInstaller.install { line in
+          Task { @MainActor in
+            let now = Date()
+            guard now.timeIntervalSince(self.lastMenuRebuild) > 0.4 else { return }
+            self.lastMenuRebuild = now
+            self.installProgress = String(line.prefix(48))
+            self.rebuildMenu()
+          }
+        }
+        settings.voiceEngine = .kokoro
+        installProgress = nil
+        try await KokoroService.shared.startIfNeeded()
+        rebuildMenu()
+        coordinator.preview(
+          "La voix Kokoro est installée. Le bouton Enregistrer se trouve en haut à droite."
+        )
+      } catch {
+        installProgress = nil
+        rebuildMenu()
+        showAlert(
+          title: "Installation de Kokoro impossible",
+          message: "\(error.localizedDescription)\n\nJournal : \(KokoroPaths.logFile.path)"
+        )
+      }
+    }
+  }
+
+  private func showAlert(title: String, message: String) {
+    NSApp.activate(ignoringOtherApps: true)
+    let alert = NSAlert()
+    alert.messageText = title
+    alert.informativeText = message
+    alert.alertStyle = .warning
+    alert.addButton(withTitle: "OK")
+    alert.runModal()
+  }
+
+  @objc private func openAccessibilityAction() {
+    permissions.openAccessibilitySettings()
+  }
+
+  @objc private func openScreenRecordingAction() {
+    permissions.openScreenRecordingSettings()
+  }
+
+  @objc private func openSpeechSettingsAction() {
+    permissions.openSpeechSettings()
+  }
+
+  @objc private func requestPermissionsAction() {
+    permissions.requestAll()
+  }
+
+  @objc private func quitAction() {
+    NSApp.terminate(nil)
+  }
+
+  // MARK: - Onboarding
+
+  private func showOnboardingIfNeeded() {
+    guard !permissions.accessibilityGranted || !permissions.screenRecordingGranted else {
+      return
+    }
+    // Ask macOS directly: this both registers the app against its current
+    // signature and shows the native prompt for each missing permission.
+    permissions.requestAll()
+
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+      guard let self else { return }
+      guard !self.permissions.accessibilityGranted || !self.permissions.screenRecordingGranted
+      else {
+        return
+      }
+      NSApp.activate(ignoringOtherApps: true)
+      let alert = NSAlert()
+      alert.messageText = "VocalAI a besoin de deux autorisations"
+      alert.informativeText = FrenchStrings.permissionIntro
+      alert.alertStyle = .informational
+      alert.addButton(withTitle: "Ouvrir Accessibilité")
+      alert.addButton(withTitle: "Ouvrir Enregistrement de l'écran")
+      alert.addButton(withTitle: "Plus tard")
+
+      let response = alert.runModal()
+      switch response {
+      case .alertFirstButtonReturn:
+        self.permissions.openAccessibilitySettings()
+      case .alertSecondButtonReturn:
+        self.permissions.openScreenRecordingSettings()
+      default:
+        break
+      }
+    }
+  }
+
+  private func updateStatusIcon(for state: DescriptionCoordinator.State) {
+    switch state {
+    case .idle:
+      statusItem?.button?.image = StatusGlyph.reticle()
+    case .listening:
+      statusItem?.button?.image = StatusGlyph.listening()
+    case .thinking, .speaking:
+      let symbol = state == .thinking ? "ellipsis.circle" : "waveform"
+      statusItem?.button?.image = NSImage(
+        systemSymbolName: symbol,
+        accessibilityDescription: "VocalAI"
+      )
+    }
+  }
+}

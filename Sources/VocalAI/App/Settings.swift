@@ -1,0 +1,70 @@
+import CoreGraphics
+import Foundation
+import VocalAICore
+
+/// Persistent user preferences. Small on purpose.
+@MainActor
+final class Settings {
+  static let shared = Settings()
+
+  private let defaults = UserDefaults.standard
+
+  private enum Key {
+    static let detail = "vocalai.detail"
+    static let voiceID = "vocalai.voiceID"
+    static let ringEnabled = "vocalai.ring"
+    static let visualEnabled = "vocalai.visual"
+    static let didHintVoice = "vocalai.didHintVoice"
+    static let engine = "vocalai.engine"
+    static let kokoroSpeed = "vocalai.kokoroSpeed"
+  }
+
+  var detail: FastPathComposer.Detail {
+    get {
+      guard let raw = defaults.string(forKey: Key.detail),
+        let value = FastPathComposer.Detail(rawValue: raw)
+      else { return .court }
+      return value
+    }
+    set { defaults.set(newValue.rawValue, forKey: Key.detail) }
+  }
+
+  var voiceIdentifier: String? {
+    get { defaults.string(forKey: Key.voiceID) }
+    set { defaults.set(newValue, forKey: Key.voiceID) }
+  }
+
+  var ringEnabled: Bool {
+    get { defaults.object(forKey: Key.ringEnabled) as? Bool ?? true }
+    set { defaults.set(newValue, forKey: Key.ringEnabled) }
+  }
+
+  var visualEnabled: Bool {
+    get { defaults.object(forKey: Key.visualEnabled) as? Bool ?? true }
+    set { defaults.set(newValue, forKey: Key.visualEnabled) }
+  }
+
+  var didHintVoice: Bool {
+    get { defaults.bool(forKey: Key.didHintVoice) }
+    set { defaults.set(newValue, forKey: Key.didHintVoice) }
+  }
+
+  var voiceEngine: VoiceEngine {
+    get {
+      guard let raw = defaults.string(forKey: Key.engine),
+        let value = VoiceEngine(rawValue: raw)
+      else { return .apple }
+      return value
+    }
+    set { defaults.set(newValue.rawValue, forKey: Key.engine) }
+  }
+
+  /// 0.9 = plus lent et posé, 1.1 = plus vif.
+  var kokoroSpeed: Double {
+    get {
+      let value = defaults.double(forKey: Key.kokoroSpeed)
+      return value > 0 ? value : 1.0
+    }
+    set { defaults.set(newValue, forKey: Key.kokoroSpeed) }
+  }
+}

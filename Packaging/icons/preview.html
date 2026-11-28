@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>VocalAI — trois icônes</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 48px 32px 80px; background: #0b0d10; color: #e9ecf1;
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  }
+  header { max-width: 1060px; margin: 0 auto 40px; }
+  h1 { font-size: 26px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.02em; }
+  .lede { color: #949ca8; margin: 0; }
+  .grid { max-width: 1060px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .card { background: #14171c; border: 1px solid #232830; border-radius: 18px; padding: 22px; }
+  .shot { display: flex; align-items: flex-end; gap: 18px; margin-bottom: 18px; }
+  .shot img { display: block; border-radius: 22%; }
+  .meta h2 { font-size: 16px; margin: 0 0 2px; }
+  .meta p { margin: 0; color: #8d95a1; font-size: 13px; }
+  .sizes { display: flex; gap: 16px; align-items: center; margin-top: 14px; padding-top: 14px; border-top: 1px solid #232830; }
+  .sizes figure { margin: 0; text-align: center; }
+  .sizes figcaption { font-size: 10px; color: #6f7783; margin-top: 6px; letter-spacing: .04em; }
+  .bar {
+    margin-top: 16px; display: flex; align-items: center; gap: 10px;
+    background: rgba(255,255,255,.06); border-radius: 8px; padding: 4px 8px; width: fit-content;
+  }
+  .bar span { font-size: 11px; color: #9aa2ad; }
+  .light .sizes figcaption { color: #6f7783; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Trois directions possibles</h1>
+  <p class="lede">Rendu vectoriel exact, pas de génération approximative. Chaque icône est vue à 512, 128 et 32 px, plus une simulation de barre des menus.</p>
+</header>
+
+<main class="grid">
+  <div class="card">
+    <div class="shot">
+      <img src="01-viseur-512.png" width="180" height="180" alt="">
+    </div>
+    <div class="meta">
+      <h2>1. Le viseur qui parle</h2>
+      <p>Le curseur cadre ce qu'il regarde, trois arcs de son s'en échappent. Lit « pointer → entendre ».</p>
+    </div>
+    <div class="sizes">
+      <figure><img src="01-viseur-128.png" width="128" height="128" alt=""><figcaption>128</figcaption></figure>
+      <figure><img src="01-viseur-32.png" width="32" height="32" alt=""><figcaption>32</figcaption></figure>
+    </div>
+    <div class="bar"><img src="01-viseur-32.png" width="18" height="18" alt=""><span>simulation barre des menus</span></div>
+  </div>
+
+  <div class="card">
+    <div class="shot">
+      <img src="02-bulle-curseur-512.png" width="180" height="180" alt="">
+    </div>
+    <div class="meta">
+      <h2>2. La bulle-curseur</h2>
+      <p>Une bulle de parole dont la queue devient une flèche. Chaleureuse, très reconnaissable, moins « technique ».</p>
+    </div>
+    <div class="sizes">
+      <figure><img src="02-bulle-curseur-128.png" width="128" height="128" alt=""><figcaption>128</figcaption></figure>
+      <figure><img src="02-bulle-curseur-32.png" width="32" height="32" alt=""><figcaption>32</figcaption></figure>
+    </div>
+    <div class="bar"><img src="02-bulle-curseur-32.png" width="18" height="18" alt=""><span>simulation barre des menus</span></div>
+  </div>
+
+  <div class="card">
+    <div class="shot">
+      <img src="03-anneau-onde-512.png" width="180" height="180" alt="">
+    </div>
+    <div class="meta">
+      <h2>3. L'anneau et l'onde</h2>
+      <p>La voix seule, dans un halo. La plus sobre et la plus lisible en tout petit, mais la moins « écran ».</p>
+    </div>
+    <div class="sizes">
+      <figure><img src="03-anneau-onde-128.png" width="128" height="128" alt=""><figcaption>128</figcaption></figure>
+      <figure><img src="03-anneau-onde-32.png" width="32" height="32" alt=""><figcaption>32</figcaption></figure>
+    </div>
+    <div class="bar"><img src="03-anneau-onde-32.png" width="18" height="18" alt=""><span>simulation barre des menus</span></div>
+  </div>
+</main>
+</body>
+</html>
