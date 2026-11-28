@@ -183,6 +183,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     menu.addItem(details)
     menu.addItem(.separator())
 
+    if !KokoroPaths.isInstalled {
+      let installTitle: String
+      if let installProgress {
+        installTitle = "Installation de Kokoro… \(installProgress)"
+      } else {
+        installTitle = "Installer la voix Kokoro… (~400 Mo)"
+      }
+      let installKokoro = NSMenuItem(
+        title: installTitle,
+        action: #selector(installKokoroAction),
+        keyEquivalent: ""
+      )
+      installKokoro.target = self
+      installKokoro.isEnabled = installProgress == nil
+      menu.addItem(installKokoro)
+      menu.addItem(.separator())
+    }
+
     let detailedMode = NSMenuItem(
       title: FrenchStrings.menuDetails,
       action: #selector(toggleDetailAction),
@@ -255,6 +273,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.isEnabled = false
         submenu.addItem(statusItem)
       }
+
+      let reinstall = NSMenuItem(
+        title: "Réinstaller la voix Kokoro…",
+        action: #selector(reinstallKokoroAction),
+        keyEquivalent: ""
+      )
+      reinstall.target = self
+      reinstall.isEnabled = installProgress == nil
+      submenu.addItem(reinstall)
+
+      let uninstall = NSMenuItem(
+        title: "Désinstaller la voix Kokoro…",
+        action: #selector(uninstallKokoroAction),
+        keyEquivalent: ""
+      )
+      uninstall.target = self
+      uninstall.isEnabled = installProgress == nil
+      submenu.addItem(uninstall)
     } else {
       let title: String
       if let installProgress {
@@ -491,12 +527,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   @objc private func installKokoroAction() {
+    runKokoroInstall(selectAfter: true)
+  }
+
+  @objc private func reinstallKokoroAction() {
+    runKokoroInstall(selectAfter: settings.voiceEngine == .kokoro)
+  }
+
+  private func runKokoroInstall(selectAfter: Bool) {
     guard installProgress == nil else { return }
     installProgress = "préparation…"
     rebuildMenu()
 
     Task {
       do {
+        KokoroService.shared.shutdown()
         try await KokoroInstaller.install { line in
           Task { @MainActor in
             let now = Date()
@@ -506,15 +551,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.rebuildMenu()
           }
         }
-        settings.voiceEngine = .kokoro
         installProgress = nil
-        try await KokoroService.shared.startIfNeeded()
+        KokoroService.shared.refreshInstallationState()
+        if selectAfter {
+          settings.voiceEngine = .kokoro
+          try await KokoroService.shared.startIfNeeded()
+          coordinator.preview(
+            "La voix Kokoro est installée. Le bouton Enregistrer se trouve en haut à droite."
+          )
+        }
         rebuildMenu()
-        coordinator.preview(
-          "La voix Kokoro est installée. Le bouton Enregistrer se trouve en haut à droite."
-        )
       } catch {
         installProgress = nil
+        KokoroService.shared.refreshInstallationState()
         rebuildMenu()
         showAlert(
           title: "Installation de Kokoro impossible",
@@ -522,6 +571,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         )
       }
     }
+  }
+
+  @objc private func uninstallKokoroAction() {
+    guard installProgress == nil else { return }
+    NSApp.activate(ignoringOtherApps: true)
+    let alert = NSAlert()
+    alert.messageText = "Désinstaller la voix Kokoro ?"
+    alert.informativeText = """
+      Cela supprime l'environnement Python local et son serveur (~670 Mo). \
+      Le modèle téléchargé dans le cache Hugging Face reste en place. \
+      VocalAI reviendra à la voix Apple.
+      """
+    alert.addButton(withTitle: "Désinstaller")
+    alert.addButton(withTitle: "Annuler")
+    guard alert.runModal() == .alertFirstButtonReturn else { return }
+
+    KokoroService.shared.shutdown()
+    KokoroInstaller.uninstall()
+    KokoroService.shared.refreshInstallationState()
+    settings.voiceEngine = .apple
+    coordinator.reloadVoice()
+    rebuildMenu()
   }
 
   private func showAlert(title: String, message: String) {

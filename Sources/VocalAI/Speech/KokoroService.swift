@@ -158,6 +158,16 @@ final class KokoroService {
     if status != .notInstalled { status = .stopped }
   }
 
+  /// Re-reads the installation from disk, after an install or an uninstall.
+  func refreshInstallationState() {
+    if KokoroPaths.isInstalled {
+      if status == .notInstalled { status = .stopped }
+    } else {
+      shutdown()
+      status = .notInstalled
+    }
+  }
+
   private func waitForPort(timeout: TimeInterval) async throws -> Int {
     if let port { return port }
     let deadline = Date().addingTimeInterval(timeout)

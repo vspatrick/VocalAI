@@ -102,7 +102,10 @@ Deux moteurs, interchangeables dans **Voix** :
 | **Kokoro** (ff_siwis) | 300–470 ms par phrase | neurale locale, MLX, 82 M de paramètres |
 
 Pour activer Kokoro : menu **Voix → Installer la voix Kokoro…** (~400 Mo, quelques
-minutes) puis **Voix → Kokoro**. Le débit se règle dans **Voix → Débit Kokoro**
+minutes) puis **Voix → Kokoro**. Quand Kokoro n'est pas installée, l'entrée
+**Installer la voix Kokoro…** apparaît aussi directement dans le menu principal.
+Une fois installée, **Voix → Réinstaller la voix Kokoro…** répare l'environnement
+et **Voix → Désinstaller la voix Kokoro…** libère les ~670 Mo. Le débit se règle dans **Voix → Débit Kokoro**
 (0,9× / 1,0× / 1,1×).
 
 L'installation crée un environnement Python privé dans
